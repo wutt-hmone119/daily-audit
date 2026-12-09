@@ -1477,9 +1477,9 @@ function syncMovementFields() {
   paidField.hidden = !isIncoming;
   truckInput.required = isIncoming;
   paidAmountInput.required = isIncoming;
-  partnerLabel.textContent = isIncoming ? "ပေးသွင်းသူအမည်" : "လက်ခံသူအမည်";
+  partnerLabel.textContent = isIncoming ? "ပစ္စည်းပို့သူ" : "လက်ခံသူအမည်";
   document.getElementById("supplier-name").placeholder = isIncoming
-    ? "ပေးသွင်းသူအမည်"
+    ? "ပစ္စည်းပို့သူ"
     : "လက်ခံသူအမည်";
   if (!isIncoming) {
     truckInput.value = "";
