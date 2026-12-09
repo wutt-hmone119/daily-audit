@@ -225,6 +225,9 @@ async function saveDeliveries(auditEvent = null, deletedId = null) {
 }
 
 async function synchronizePending() {
+  if (window.DailyAuditNative) {
+    return;
+  }
   if (!navigator.onLine || synchronizePending.running) return;
   synchronizePending.running = true;
   try {
@@ -237,7 +240,7 @@ async function synchronizePending() {
     const deletions = await window.DailyAuditStore.listDeletions();
     const deletedIds = deletions.map((item) => item.id);
     if (pendingEvents.length) {
-      const eventResponse = await fetch("/api/audit-events/sync", {
+      const eventResponse = await dailyAuditFetch("/api/audit-events/sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ events: pendingEvents }),
@@ -249,7 +252,7 @@ async function synchronizePending() {
       );
     }
     if (pending.length || deletedIds.length) {
-      const response = await fetch("/api/deliveries/sync", {
+      const response = await dailyAuditFetch("/api/deliveries/sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ deliveries: pending, deletedIds }),
@@ -265,7 +268,7 @@ async function synchronizePending() {
       await window.DailyAuditStore.clearSyncedDeletions(deletedIds);
     }
 
-    const response = await fetch("/api/deliveries");
+    const response = await dailyAuditFetch("/api/deliveries");
     if (!response.ok)
       throw new Error("Could not refresh server audit records.");
     const result = await response.json();
@@ -291,7 +294,7 @@ async function synchronizePending() {
       await window.DailyAuditStore.putDeliveries([...merged.values()]);
       deliveries = [...merged.values()].map(normalizeDelivery);
     }
-    const eventResponse = await fetch("/api/audit-events");
+    const eventResponse = await dailyAuditFetch("/api/audit-events");
     if (!eventResponse.ok)
       throw new Error("Could not refresh server audit history.");
     const eventResult = await eventResponse.json();

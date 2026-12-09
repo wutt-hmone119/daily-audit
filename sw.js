@@ -25,7 +25,7 @@ const APP_FILES = [
   "./icon-512-da.png",
 ];
 
-self.addEventListener("install", (event) => {
+self.addEventListener("install", (event) => { 
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_FILES)),
   );

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Daily Audit</string>
+    <string name="title_activity_main">Daily Audit</string>
+    <string name="package_name">com.wutthmone.dailyaudit</string>
+    <string name="custom_url_scheme">com.wutthmone.dailyaudit</string>
+</resources>

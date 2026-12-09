@@ -1,11 +1,15 @@
 {
-  "name": "daily-audit-(ma-gyi)",
+  "name": "daily-audit",
   "version": "1.0.0",
   "description": "Offline-capable daily audit dashboard for tracking incoming and outgoing items, balances, payments, history, and synchronization.",
   "main": "app.js",
   "scripts": {
     "test": "node --check app.js && node --check auth.js && node --check offline-db.js && node --check server.js && node --check sw.js",
-    "start": "node server.js"
+    "start": "node server.js",
+    "copy-web": "node scripts/copy-web.js",
+    "android:sync": "npm run copy-web && npx.cmd cap sync android",
+    "android:open": "npx.cmd cap open android",
+    "android:build": "npm run android:sync && cd android && gradlew.bat assembleDebug"
   },
   "repository": {
     "type": "git",
@@ -20,7 +24,12 @@
   },
   "homepage": "https://github.com/wutt-hmone119/daily-audit#readme",
   "dependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/core": "^9.1.1",
     "dotenv": "^18.0.10",
     "mysql2": "^3.24.6"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.1.1"
   }
 }

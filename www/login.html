@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="my">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#e9f2ff" />
+    <title>Daily Audit - Login</title>
+    <link rel="manifest" href="manifest.json" />
+    <link rel="icon" href="icon-512-da.png" type="image/png" />
+    <link rel="apple-touch-icon" href="icon-192-da.png" />
+    <link rel="stylesheet" href="login.css" />
+    <link rel="stylesheet" href="login-theme.css" />
+  </head>
+  <body data-auth-page="login">
+    <main class="auth-shell login-shell">
+      <section class="login-layout" aria-label="Daily Audit sign in">
+        <section class="login-brand-panel" aria-label="About Daily Audit">
+          <div class="login-brand">
+            <img class="login-brand-logo" src="brand-logo.png" alt="DA" />
+            <div class="login-brand-copy">
+              <strong>Daily Audit</strong>
+              <span>Daily Audit System</span>
+            </div>
+          </div>
+          <div class="login-brand-divider"></div>
+          <div class="login-promo-copy">
+            <h2>Track. Manage. Grow.</h2>
+            <p>Your daily records,<br />made easy and reliable.</p>
+          </div>
+          <svg
+            class="login-illustration"
+            viewBox="0 0 540 320"
+            role="img"
+            aria-label="A checklist, calculator, and coins"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <defs>
+              <linearGradient id="desk" x1="0" x2="1" y1="0" y2="1">
+                <stop offset="0" stop-color="#b9ddff" />
+                <stop offset="1" stop-color="#6baeff" />
+              </linearGradient>
+              <linearGradient id="paper" x1="0" x2="1" y1="0" y2="1">
+                <stop offset="0" stop-color="#fff" />
+                <stop offset="1" stop-color="#eaf4ff" />
+              </linearGradient>
+              <linearGradient id="gold" x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0" stop-color="#ffe17b" />
+                <stop offset="1" stop-color="#eaa929" />
+              </linearGradient>
+              <filter id="soft-shadow" x="-30%" y="-30%" width="160%" height="170%">
+                <feDropShadow
+                  dx="0"
+                  dy="8"
+                  stdDeviation="7"
+                  flood-color="#002e78"
+                  flood-opacity=".28"
+                />
+              </filter>
+            </defs>
+            <path
+              d="M0 252c105-36 194-4 285 8 101 14 168-22 255-3v63H0z"
+              fill="url(#desk)"
+            />
+            <g fill="none" stroke="#7ee1c2" stroke-linecap="round" stroke-width="8">
+              <path d="M56 248V131m0 43c-28-25-38-48-36-71 27 9 44 31 43 58m-4 45c25-25 43-47 46-73-28 9-44 27-48 54m-4 7c-24-15-39-34-43-56 24 4 40 19 48 41" />
+            </g>
+            <path
+              d="M27 245h61l-8 39H36z"
+              fill="#f3f8ff"
+              filter="url(#soft-shadow)"
+            />
+            <path d="M35 249h45l-4 11H39z" fill="#c6def9" />
+            <g filter="url(#soft-shadow)" transform="rotate(-8 231 181)">
+              <rect x="139" y="78" width="166" height="206" rx="17" fill="#073f9f" />
+              <rect x="150" y="90" width="144" height="183" rx="11" fill="url(#paper)" />
+              <rect x="195" y="67" width="58" height="28" rx="8" fill="#1958bc" />
+              <path d="M208 68v-9a16 16 0 0 1 32 0v9" fill="none" stroke="#1958bc" stroke-width="9" />
+              <g fill="#eaf3ff" stroke="#1983ef" stroke-width="5">
+                <rect x="165" y="116" width="19" height="19" rx="4" />
+                <rect x="165" y="153" width="19" height="19" rx="4" />
+                <rect x="165" y="190" width="19" height="19" rx="4" />
+              </g>
+              <g fill="none" stroke="#8ab7f1" stroke-linecap="round" stroke-width="8">
+                <path d="M198 124h76m-76 9h55m-55 28h76m-76 9h55m-55 28h76m-76 9h55" />
+              </g>
+              <path d="m168 124 6 6 11-13m-11 50 6 6 11-13m-11 50 6 6 11-13" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="4" />
+            </g>
+            <g filter="url(#soft-shadow)">
+              <path d="M390 218h64v16h-64z" fill="url(#gold)" />
+              <ellipse cx="422" cy="218" rx="32" ry="10" fill="#ffe17b" />
+              <path d="M390 200h64v18h-64z" fill="url(#gold)" />
+              <ellipse cx="422" cy="200" rx="32" ry="10" fill="#ffdf73" />
+              <path d="M390 182h64v18h-64z" fill="url(#gold)" />
+              <ellipse cx="422" cy="182" rx="32" ry="10" fill="#ffe17b" />
+              <path d="M438 256h66v14h-66z" fill="url(#gold)" />
+              <ellipse cx="471" cy="256" rx="33" ry="10" fill="#ffe17b" />
+              <path d="M438 238h66v18h-66z" fill="url(#gold)" />
+              <ellipse cx="471" cy="238" rx="33" ry="10" fill="#ffdf73" />
+            </g>
+            <g filter="url(#soft-shadow)" transform="rotate(-10 363 246)">
+              <rect x="300" y="188" width="99" height="112" rx="15" fill="#073b91" />
+              <rect x="308" y="196" width="83" height="96" rx="11" fill="#1e6bc9" />
+              <rect x="320" y="207" width="59" height="19" rx="4" fill="#a9d2ff" />
+              <g fill="#d5e9ff">
+                <rect x="320" y="236" width="13" height="12" rx="3" />
+                <rect x="342" y="236" width="13" height="12" rx="3" />
+                <rect x="364" y="236" width="13" height="12" rx="3" />
+                <rect x="320" y="256" width="13" height="12" rx="3" />
+                <rect x="342" y="256" width="13" height="12" rx="3" />
+                <rect x="364" y="256" width="13" height="12" rx="3" />
+                <rect x="320" y="276" width="13" height="9" rx="3" />
+                <rect x="342" y="276" width="13" height="9" rx="3" />
+                <rect x="364" y="276" width="13" height="9" rx="3" />
+              </g>
+            </g>
+          </svg>
+        </section>
+        <section class="login-form-panel" aria-labelledby="login-title">
+          <div class="login-heading">
+            <div class="login-heading-emblem" aria-hidden="true">
+              <span class="login-heading-line"></span>
+              <svg viewBox="0 0 64 72">
+                <path
+                  d="M32 4 55 13v19c0 16-10 27-23 35C19 59 9 48 9 32V13L32 4Z"
+                  fill="#f7fbff"
+                  stroke="#6aa8ff"
+                  stroke-width="4"
+                  stroke-linejoin="round"
+                />
+                <rect x="22" y="31" width="20" height="17" rx="4" fill="#1674df" />
+                <path
+                  d="M26 31v-5a6 6 0 0 1 12 0v5"
+                  fill="none"
+                  stroke="#1674df"
+                  stroke-linecap="round"
+                  stroke-width="4"
+                />
+                <circle cx="32" cy="38" r="2" fill="#fff" />
+              </svg>
+              <span class="login-heading-line"></span>
+            </div>
+            <h1 id="login-title">Welcome Back</h1>
+            <p>Please sign in to continue</p>
+          </div>
+          <form id="login-form">
+            <label class="field">
+              <span class="sr-only">Email Address</span>
+              <span class="login-input-control">
+                <svg class="login-field-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="3.5" y="5.5" width="17" height="13" rx="2.5"></rect>
+                  <path d="m5 7 7 5.5L19 7"></path>
+                </svg>
+                <input
+                  id="email"
+                  type="email"
+                  inputmode="email"
+                  autocomplete="username"
+                  placeholder="Email Address"
+                  required
+                />
+              </span>
+            </label>
+            <label class="field">
+              <span class="sr-only">Password</span>
+              <span class="password-control login-input-control">
+                <svg class="login-field-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="5" y="10" width="14" height="11" rx="2"></rect>
+                  <path d="M8 10V7a4 4 0 0 1 8 0v3"></path>
+                </svg>
+                <input
+                  id="password"
+                  type="password"
+                  autocomplete="current-password"
+                  placeholder="Password"
+                  required
+                />
+                <button
+                  class="password-toggle"
+                  type="button"
+                  data-password-toggle="password"
+                  aria-label="Show password"
+                  aria-pressed="false"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M2.5 12s3.2-6 9.5-6 9.5 6 9.5 6-3.2 6-9.5 6-9.5-6-9.5-6Z" />
+                    <circle cx="12" cy="12" r="2.6" />
+                    <path class="eye-slash" d="m4 4 16 16" />
+                  </svg>
+                </button>
+              </span>
+            </label>
+            <div class="login-options">
+              <label class="remember-me" for="remember-me">
+                <input id="remember-me" type="checkbox" />
+                <span>Remember Me</span>
+              </label>
+              <button
+                id="reset-password-button"
+                class="forgot-password-link"
+                type="button"
+              >
+                Forgot Password?
+              </button>
+            </div>
+            <p id="login-message" class="auth-message" role="alert"></p>
+            <button class="auth-button" type="submit">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M14 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5" />
+                <path d="m10 17 5-5-5-5m5 5H3" />
+              </svg>
+              <span>Login</span>
+            </button>
+          </form>
+          <p class="default-note">
+            New Gmail accounts use the default password <strong>123456</strong>.
+          </p>
+          <button id="install-button" class="install-button" type="button" hidden>
+            Install App
+          </button>
+        </section>
+      </section>
+    </main>
+    <script src="offline-db.js"></script>
+    <script src="auth.js"></script>
+  </body>
+</html>

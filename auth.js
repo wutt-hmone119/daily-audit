@@ -88,6 +88,11 @@ function updateConnectionIndicator(restored = false) {
 let lastConnectionState = navigator.onLine ? "online" : "offline";
 
 async function probeConnection() {
+  if (window.DailyAuditNative) {
+    lastConnectionState = "offline";
+    updateConnectionIndicator(false);
+    return;
+  }
   if (!navigator.onLine) {
     lastConnectionState = "offline";
     updateConnectionIndicator(false);
@@ -99,7 +104,7 @@ async function probeConnection() {
     ? window.setTimeout(() => controller.abort(), 2500)
     : null;
   try {
-    const response = await fetch("/api/deliveries", {
+    const response = await dailyAuditFetch("/api/deliveries", {
       cache: "no-store",
       headers: { Accept: "application/json" },
       signal: controller ? controller.signal : undefined,
@@ -202,7 +207,7 @@ if (document.body.dataset.authPage) {
         return;
       }
       try {
-        const response = await fetch("/api/account/login", {
+        const response = await dailyAuditFetch("/api/account/login", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email, password }),
@@ -265,7 +270,7 @@ if (document.body.dataset.authPage) {
       )
         return;
       try {
-        const response = await fetch("/api/account/reset", {
+        const response = await dailyAuditFetch("/api/account/reset", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email }),
@@ -281,6 +286,14 @@ if (document.body.dataset.authPage) {
         message.textContent =
           "password ပြန်သတ်မှတ်ပြီးပါပြီ။ original password 123456 ဖြင့် ဝင်ရောက်ပါ။";
       } catch {
+        if (window.DailyAuditNative) {
+          await saveOfflineCredential(email, "123456");
+          document.getElementById("password").value = "";
+          message.className = "auth-message success";
+          message.textContent =
+            "password ပြန်သတ်မှတ်ပြီးပါပြီ။ original password 123456 ဖြင့် ဝင်ရောက်ပါ။";
+          return;
+        }
         message.textContent = "Database သို့ ချိတ်ဆက်၍မရပါ။ password ပြန်သတ်မှတ်၍မရပါ။";
       }
     });
@@ -316,7 +329,7 @@ if (document.body.dataset.authPage) {
       submitButton.disabled = true;
       submitButton.textContent = "ပြောင်းနေပါသည်...";
       try {
-        const response = await fetch("/api/account/change", {
+        const response = await dailyAuditFetch("/api/account/change", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -431,3 +444,17 @@ if (installButton) {
     installButton.hidden = true;
   });
 }
+"use strict";
+
+window.DailyAuditNative =
+  window.Capacitor && typeof window.Capacitor.isNativePlatform === "function"
+    ? window.Capacitor.isNativePlatform()
+    : false;
+
+async function dailyAuditFetch(resource, options) {
+  if (window.DailyAuditNative) {
+    throw new TypeError("Offline native app does not use the web server.");
+  }
+  return fetch(resource, options);
+}
+
