@@ -1558,21 +1558,9 @@ body[data-page="detail"] {
   font-size: 17px;
 }
 
-.item-picker-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 14px;
-  padding: 14px 14px 8px;
-}
-
-.item-picker-field {
-  gap: 7px;
-}
-
 .item-add-button {
   min-width: 145px;
-  min-height: 48px;
+  min-height: 42px;
   border-color: #4384f5;
   border-radius: 11px;
   color: #1764e8;
@@ -1727,15 +1715,6 @@ body[data-page="detail"] {
   .form-meta {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 13px;
-  }
-
-  .item-picker-row {
-    grid-template-columns: 1fr;
-    gap: 10px;
-  }
-
-  .item-add-button {
-    width: 100%;
   }
 
   .item-table-wrap {

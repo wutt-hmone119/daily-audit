@@ -16,14 +16,14 @@ body[data-auth-page="change"] .auth-shell {
   padding: 24px;
   background:
     linear-gradient(rgba(225, 243, 250, 0.08), rgba(225, 243, 250, 0.08)),
-    url("./login-background.png") center / cover no-repeat;
+    url("./login-background.png?v=20261209") center / cover no-repeat;
 }
 
 body[data-auth-page="change"] .auth-card {
-  width: min(400px, 100%);
+  width: min(380px, 100%);
   min-width: 0;
   min-height: 0;
-  padding: 32px clamp(24px, 5vw, 38px) 28px;
+  padding: 24px 34px 28px;
   border: 1px solid rgba(255, 255, 255, 0.72);
   border-radius: 28px;
   background: linear-gradient(
@@ -38,9 +38,9 @@ body[data-auth-page="change"] .auth-card {
 }
 
 body[data-auth-page="change"] .change-avatar {
-  width: 68px;
-  height: 68px;
-  margin-bottom: 12px;
+  width: 58px;
+  height: 58px;
+  margin-bottom: 10px;
   border: 0;
   border-radius: 16px;
   background: transparent;
@@ -56,16 +56,18 @@ body[data-auth-page="change"] .field {
 body[data-auth-page="change"] h1 {
   margin: 4px 0 6px;
   color: #155e8d;
-  font-size: 30px;
+  font-size: 29px;
   font-weight: 750;
 }
 
 body[data-auth-page="change"] .subtitle {
   color: #587589;
+  margin-bottom: 22px;
 }
 body[data-auth-page="change"] .field {
   gap: 7px;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
+  font-size: 12px;
 }
 .change-input-control {
   position: relative;
@@ -112,6 +114,24 @@ body[data-auth-page="change"] .field input:focus {
 
 body[data-auth-page="change"] .password-toggle {
   color: #397ca1;
+}
+
+body[data-auth-page="change"] .password-toggle svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+body[data-auth-page="change"] .password-toggle .eye-slash {
+  display: block;
+}
+
+body[data-auth-page="change"] .password-toggle[aria-pressed="true"] .eye-slash {
+  display: none;
 }
 
 body[data-auth-page="change"] .password-toggle:hover,

@@ -343,7 +343,7 @@ async function requestPersistentStorage() {
 function createItemRow(item = {}) {
   const row = document.createElement("tr");
   row.innerHTML = `
-    <td><input class="item-input item-name" type="text" list="product-suggestions" maxlength="100" placeholder="Select item" aria-label="ပစ္စည်းအမည်" required></td>
+    <td><input class="item-input item-name" type="text" maxlength="100" placeholder="Select item" aria-label="ပစ္စည်းအမည်" required></td>
     <td><input class="item-input numeric item-quantity" type="number" inputmode="decimal" enterkeyhint="next" min="0.01" step="any" value="${item.quantity ?? 1}" placeholder="1" aria-label="အရေအတွက်" required></td>
     <td><input class="item-input numeric item-price" type="number" inputmode="decimal" enterkeyhint="next" min="0" step="any" value="${item.unitPrice ?? ""}" placeholder="0" aria-label="တစ်ခုတန်ဖိုး" required></td>
     <td><span class="line-total">0</span></td>
@@ -827,17 +827,6 @@ function renderDetail() {
     !filterText
   )
     return;
-  const productSuggestions = document.getElementById("product-suggestions");
-  if (productSuggestions) {
-    const options = [...getStockBalances().values()]
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .map((product) => {
-        const option = document.createElement("option");
-        option.value = product.name;
-        return option;
-      });
-    productSuggestions.replaceChildren(...options);
-  }
   const fromDate = filterDate.value;
   const toDate = filterEndDate.value;
   const movementType = filterRecordType.value;
@@ -1444,7 +1433,6 @@ function editDelivery(id) {
   document.getElementById("supplier-name").value = delivery.supplier;
   document.getElementById("prepared-by").value = delivery.preparedBy;
   paidAmountInput.value = String(delivery.paidAmount);
-  document.getElementById("item-picker-input").value = "";
   syncMovementFields();
   itemsBody.replaceChildren();
   delivery.items.forEach((item) => createItemRow(item));
@@ -1464,7 +1452,6 @@ function resetForm() {
   document.getElementById("movement-type").value = "incoming";
   document.getElementById("truck-name").value = "";
   paidAmountInput.value = "0";
-  document.getElementById("item-picker-input").value = "";
   itemsBody.replaceChildren();
   createItemRow();
   updateFormTotal();
@@ -2042,9 +2029,7 @@ if (form)
 const addItemButton = document.getElementById("add-item-button");
 if (addItemButton)
   addItemButton.addEventListener("click", () => {
-    const itemPicker = document.getElementById("item-picker-input");
-    createItemRow({ name: itemPicker.value.trim() });
-    itemPicker.value = "";
+    createItemRow();
     updateFormTotal();
     itemsBody.lastElementChild.querySelector(".item-name").focus();
   });
