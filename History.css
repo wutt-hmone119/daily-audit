@@ -71,6 +71,13 @@ button {
   font-weight: 700;
   letter-spacing: -0.5px;
 }
+.brand-mark img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: inherit;
+  object-fit: cover;
+}
 .brand-title {
   margin: 1px 0 0;
   font-size: 19px;
@@ -625,6 +632,118 @@ button {
   text-decoration: none;
 }
 
+.history-table-wrap {
+  overflow-x: auto;
+  border: 1px solid #e5ebf3;
+  border-radius: 10px;
+}
+.history-table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: collapse;
+  text-align: left;
+}
+.history-table th {
+  padding: 13px 15px;
+  background: #f7f9fc;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.history-table td {
+  padding: 14px 15px;
+  border-top: 1px solid #edf1f6;
+  color: #263b58;
+  vertical-align: middle;
+}
+.history-time,
+.history-record {
+  white-space: nowrap;
+}
+.history-time strong,
+.history-time span,
+.history-record strong,
+.history-record span {
+  display: block;
+}
+.history-time strong,
+.history-record strong,
+.history-table td:nth-child(2) strong {
+  font-size: 12px;
+  font-weight: 700;
+}
+.history-time span,
+.history-record span {
+  margin-top: 4px;
+  color: #8290a4;
+  font-size: 11px;
+}
+.history-action {
+  display: inline-flex;
+  padding: 6px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.history-action-create {
+  background: #eaf7f1;
+  color: #14876b;
+}
+.history-action-update,
+.history-action-payment {
+  background: #edf4ff;
+  color: #2857a4;
+}
+.history-action-delete {
+  background: #fff0f1;
+  color: #b33d4b;
+}
+.history-action-existing {
+  background: #f0f3f7;
+  color: #64748b;
+}
+.history-view-button {
+  padding: 7px 12px;
+  border: 1px solid #dfe7f1;
+  border-radius: 20px;
+  background: #f8fafc;
+  color: #52617a;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.history-view-button:hover {
+  border-color: #bfcee2;
+  background: #eef4ff;
+  color: #1d4ed8;
+}
+.history-change-list {
+  margin: 0 22px 16px;
+  padding: 14px;
+  border: 1px solid #e5edf6;
+  border-radius: 12px;
+  background: #fbfcfe;
+}
+.history-change-list h3 {
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+.history-change-row {
+  display: grid;
+  grid-template-columns: minmax(100px, 0.8fr) minmax(80px, 1fr) 18px minmax(80px, 1fr);
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid #edf1f6;
+  color: #64748b;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.history-change-row strong {
+  color: #263b58;
+}
+
 .sidebar-toggle {
   width: 40px;
   height: 40px;
@@ -662,8 +781,12 @@ button {
     height: 78px;
     display: flex;
     align-items: center;
-    padding: 0 22px;
+    padding: 0 22px 0 74px;
     border-bottom: 1px solid var(--line);
+    background-image: url("./brand-logo.png");
+    background-position: 16px center;
+    background-repeat: no-repeat;
+    background-size: 44px 44px;
     content: "Daily Audit";
     font-size: 16px;
     font-weight: 700;
@@ -696,6 +819,14 @@ button {
 @media (max-width: 760px) {
   .topbar {
     margin-left: 0;
+  }
+  @media (max-width: 560px) {
+    .history-change-row {
+      grid-template-columns: 1fr 18px 1fr;
+    }
+    .history-change-row strong {
+      grid-column: 1 / -1;
+    }
   }
   .sidebar-toggle {
     display: grid;
@@ -1105,6 +1236,13 @@ button {
 .main-nav::before {
   border-bottom-color: #c9e6f4;
   background: linear-gradient(110deg, #d9f1fc, #effaff);
+  background-image:
+    url("./brand-logo.png"),
+    linear-gradient(110deg, #d9f1fc, #effaff);
+  background-position: 16px center, center;
+  background-repeat: no-repeat;
+  background-size: 44px 44px, auto;
+  padding-left: 74px;
   color: #155b80;
 }
 .nav-link {

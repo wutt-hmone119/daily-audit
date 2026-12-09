@@ -6,6 +6,8 @@
     <meta name="theme-color" content="#f3f6fa" />
     <title>Daily Audit - History</title>
     <link rel="manifest" href="manifest.json" />
+    <link rel="icon" href="icon-512-da.png" type="image/png" />
+    <link rel="apple-touch-icon" href="icon-192-da.png" />
     <link rel="stylesheet" href="History.css" />
     <script src="offline-db.js" defer></script>
     <script src="auth.js" defer></script>
@@ -27,7 +29,7 @@
         class="brand"
         href="Dashboard.html"
         aria-label="Daily Audit - Dashboard"
-        ><span class="brand-mark">DA</span
+        ><span class="brand-mark"><img src="brand-logo.png" alt="" /></span
         ><span
           ><span class="eyebrow brand-caption">Daily Inventory Audit</span
           ><span class="brand-title">Daily Audit</span></span
@@ -71,8 +73,8 @@
             <p class="eyebrow">စာရင်းမှတ်တမ်း</p>
             <h1>မှတ်တမ်း</h1>
             <p>
-              သိမ်းထားသော မှတ်တမ်းအားလုံးကို ရက်စွဲ၊ အမည် သို့မဟုတ် ပစ္စည်းဖြင့်
-              ရှာဖွေနိုင်ပါသည်။
+              စာရင်းထည့်သွင်းမှုနှင့် ပြင်ဆင်မှုမှတ်တမ်းများကို အချိန်၊ အသုံးပြုသူ
+              သို့မဟုတ် စာရင်းနံပါတ်ဖြင့် ရှာဖွေနိုင်ပါသည်။
             </p>
           </div>
           <div class="history-actions">
@@ -104,11 +106,11 @@
             </div>
             <div class="filter-tools">
               <label class="field filter-field search-field"
-                ><span>ပစ္စည်း/အမည်ဖြင့် ရှာဖွေရန်</span
+                ><span>အသုံးပြုသူ/စာရင်းဖြင့် ရှာဖွေရန်</span
                 ><input
                   id="history-filter-text"
                   type="search"
-                  placeholder="အမည်ရိုက်ပါ" /></label
+                  placeholder="အမည် သို့မဟုတ် ရက်စွဲ" /></label
               ><label class="field filter-field"
                 ><span>ရက်စွဲဖြင့် ရှာဖွေရန်</span
                 ><input id="history-filter-date" type="date" /></label
@@ -129,7 +131,20 @@
               ဒီတွင်ပေါ်လာမည်။</span
             >
           </div>
-          <div id="history-list" class="deliveries-list"></div>
+          <div class="history-table-wrap">
+            <table class="history-table">
+              <thead>
+                <tr>
+                  <th scope="col">အချိန်</th>
+                  <th scope="col">အသုံးပြုသူ</th>
+                  <th scope="col">လုပ်ဆောင်ချက်</th>
+                  <th scope="col">အမျိုးအစား / စာရင်း</th>
+                  <th scope="col">အသေးစိတ်</th>
+                </tr>
+              </thead>
+              <tbody id="history-list"></tbody>
+            </table>
+          </div>
         </section>
         <p
           id="history-message"

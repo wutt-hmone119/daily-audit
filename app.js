@@ -73,6 +73,8 @@ const form = document.getElementById("delivery-form");
 const itemsBody = document.getElementById("items-body");
 const deliveryDate = document.getElementById("delivery-date");
 const filterDate = document.getElementById("filter-date");
+const filterEndDate = document.getElementById("filter-end-date");
+const filterRecordType = document.getElementById("filter-record-type");
 const filterText = document.getElementById("filter-text");
 const paidAmountInput = document.getElementById("paid-amount");
 const message =
@@ -80,7 +82,10 @@ const message =
   document.getElementById("history-message");
 const currency = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 let deliveries = [];
+let auditEvents = [];
 let editingId = null;
+let detailCurrentPage = 1;
+const DETAIL_PAGE_SIZE = 2;
 let messageTimer;
 
 function localDateString(date) {
@@ -155,6 +160,20 @@ function normalizeDelivery(delivery) {
   };
 }
 
+function createAuditEvent(action, before, after) {
+  const record = after || before;
+  const account = getAccount();
+  return {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+    timestamp: new Date().toISOString(),
+    actor: account.email || record.preparedBy || "—",
+    action,
+    recordId: record.id,
+    before: before ? normalizeDelivery(before) : null,
+    after: after ? normalizeDelivery(after) : null,
+  };
+}
+
 async function loadDeliveries() {
   try {
     await window.DailyAuditStore.migrateLegacyDeliveries();
@@ -167,13 +186,30 @@ async function loadDeliveries() {
   }
 }
 
-async function saveDeliveries() {
+async function saveDeliveries(auditEvent = null, deletedId = null) {
   try {
     const pending = deliveries.map((delivery) => ({
       ...normalizeDelivery(delivery),
       syncStatus: "pending",
     }));
-    await window.DailyAuditStore.putDeliveries(pending);
+    const auditEventList = auditEvent
+      ? Array.isArray(auditEvent)
+        ? auditEvent
+        : [auditEvent]
+      : [];
+    const deletedIdList = deletedId
+      ? Array.isArray(deletedId)
+        ? deletedId
+        : [deletedId]
+      : [];
+    await window.DailyAuditStore.putDeliveries(
+      pending,
+      auditEventList,
+      deletedIdList,
+    );
+    auditEvents.push(
+      ...auditEventList.map((event) => ({ ...event, syncStatus: "pending" })),
+    );
     if (navigator.onLine) synchronizePending();
     return true;
   } catch (error) {
@@ -195,8 +231,23 @@ async function synchronizePending() {
     const pending = (await window.DailyAuditStore.listDeliveries())
       .filter((delivery) => delivery.syncStatus === "pending")
       .map(normalizeDelivery);
+    const pendingEvents = (await window.DailyAuditStore.listAuditEvents())
+      .filter((event) => event.syncStatus === "pending")
+      .map(({ syncStatus, ...event }) => event);
     const deletions = await window.DailyAuditStore.listDeletions();
     const deletedIds = deletions.map((item) => item.id);
+    if (pendingEvents.length) {
+      const eventResponse = await fetch("/api/audit-events/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ events: pendingEvents }),
+      });
+      if (!eventResponse.ok)
+        throw new Error("Could not synchronize pending audit history.");
+      await window.DailyAuditStore.markAuditEventsSynced(
+        pendingEvents.map((event) => event.id),
+      );
+    }
     if (pending.length || deletedIds.length) {
       const response = await fetch("/api/deliveries/sync", {
         method: "POST",
@@ -239,8 +290,29 @@ async function synchronizePending() {
       });
       await window.DailyAuditStore.putDeliveries([...merged.values()]);
       deliveries = [...merged.values()].map(normalizeDelivery);
-      renderAll();
     }
+    const eventResponse = await fetch("/api/audit-events");
+    if (!eventResponse.ok)
+      throw new Error("Could not refresh server audit history.");
+    const eventResult = await eventResponse.json();
+    if (Array.isArray(eventResult.events)) {
+      const localEvents = await window.DailyAuditStore.listAuditEvents();
+      const localPending = new Map(
+        localEvents
+          .filter((event) => event.syncStatus === "pending")
+          .map((event) => [event.id, event]),
+      );
+      const mergedEvents = new Map();
+      eventResult.events.forEach((event) => {
+        if (!localPending.has(event.id)) {
+          mergedEvents.set(event.id, { ...event, syncStatus: "synced" });
+        }
+      });
+      localPending.forEach((event, id) => mergedEvents.set(id, event));
+      auditEvents = [...mergedEvents.values()];
+      await window.DailyAuditStore.putAuditEvents(auditEvents);
+    }
+    renderAll();
   } catch (error) {
     console.error(
       "နေ့စဉ် စာရင်းစစ် ဒေတာတစ်ပြေးညီလုပ်ဆောင်မှု မအောင်မြင်ပါ။",
@@ -254,6 +326,7 @@ async function synchronizePending() {
 async function loadDeliveriesFromDatabase() {
   await window.DailyAuditStore.migrateLegacyDeliveries();
   deliveries = await loadDeliveries();
+  auditEvents = await window.DailyAuditStore.listAuditEvents();
   renderAll();
   if (navigator.onLine) synchronizePending();
 }
@@ -270,7 +343,7 @@ async function requestPersistentStorage() {
 function createItemRow(item = {}) {
   const row = document.createElement("tr");
   row.innerHTML = `
-    <td><input class="item-input item-name" type="text" maxlength="100" placeholder="ဥပမာ - ဆန်" aria-label="ပစ္စည်းအမည်" required></td>
+    <td><input class="item-input item-name" type="text" list="product-suggestions" maxlength="100" placeholder="Select item" aria-label="ပစ္စည်းအမည်" required></td>
     <td><input class="item-input numeric item-quantity" type="number" inputmode="decimal" enterkeyhint="next" min="0.01" step="any" value="${item.quantity ?? 1}" placeholder="1" aria-label="အရေအတွက်" required></td>
     <td><input class="item-input numeric item-price" type="number" inputmode="decimal" enterkeyhint="next" min="0" step="any" value="${item.unitPrice ?? ""}" placeholder="0" aria-label="တစ်ခုတန်ဖိုး" required></td>
     <td><span class="line-total">0</span></td>
@@ -334,46 +407,29 @@ function sortedDeliveries(records) {
 }
 
 function renderDashboard() {
-  const incoming = deliveries.filter(
-    (delivery) => delivery.movementType === "incoming",
-  );
-  const outgoing = deliveries.filter(
-    (delivery) => delivery.movementType === "outgoing",
-  );
-  const total = incoming.reduce(
-    (sum, delivery) => sum + recordTotal(delivery),
+  const products = [...getStockBalances().values()];
+  const remainingTotal = products.reduce(
+    (sum, product) => sum + product.incoming - product.outgoing,
     0,
   );
-  const paid = incoming.reduce(
-    (sum, delivery) =>
-      sum + Math.min(recordTotal(delivery), delivery.paidAmount),
+  const outgoingTotal = products.reduce(
+    (sum, product) => sum + product.outgoing,
     0,
   );
-  const outgoingTotal = outgoing.reduce(
-    (sum, delivery) => sum + recordTotal(delivery),
-    0,
-  );
-  const dashboardDate = document.getElementById("dashboard-filter-date");
-  const dateValue = dashboardDate ? dashboardDate.value : "";
-  const recent = sortedDeliveries(
-    deliveries.filter((delivery) => !dateValue || delivery.date === dateValue),
-  ).slice(0, 100);
   document.getElementById("summary-count").textContent = String(
-    deliveries.length,
+    products.length,
   );
-  document.getElementById("summary-total").textContent = formatMoney(total);
+  document.getElementById("summary-total").textContent =
+    formatMoney(remainingTotal);
   document.getElementById("summary-paid").textContent =
     formatMoney(outgoingTotal);
-  document.getElementById("summary-unpaid").textContent = formatMoney(
-    Math.max(0, total - paid),
-  );
+  document.getElementById("summary-unpaid").textContent =
+    formatMoney(remainingTotal);
   renderStock();
-  document.getElementById("dashboard-empty").hidden = recent.length > 0;
-  renderList(document.getElementById("dashboard-list"), recent);
 }
 
 function productKey(name) {
-  return name.trim().toLocaleLowerCase();
+  return name.trim().replace(/\s+/g, " ").toLocaleLowerCase();
 }
 
 function getStockBalances(records = deliveries) {
@@ -430,46 +486,368 @@ function renderStock() {
   const products = [...getStockBalances().values()].sort((a, b) =>
     a.name.localeCompare(b.name),
   );
+  const searchText =
+    document
+      .getElementById("stock-filter-text")
+      ?.value.trim()
+      .toLocaleLowerCase() || "";
+  const statusFilter =
+    document.getElementById("stock-filter-status")?.value || "all";
+  const filteredProducts = products.filter((product) => {
+    const balance = product.incoming - product.outgoing;
+    if (
+      searchText &&
+      !product.name.toLocaleLowerCase().includes(searchText)
+    ) {
+      return false;
+    }
+    if (statusFilter === "in-stock" && balance <= 0) return false;
+    if (statusFilter === "out-of-stock" && balance > 0) return false;
+    return true;
+  });
   const body = document.getElementById("stock-body");
   body.replaceChildren();
-  document.getElementById("stock-empty").hidden = products.length > 0;
-  document.querySelector(".stock-table").hidden = products.length === 0;
-  products.forEach((product) => {
+  const isEmpty = filteredProducts.length === 0;
+  const emptyTitle = document.getElementById("stock-empty-title");
+  const emptyDescription = document.getElementById("stock-empty-description");
+  emptyTitle.textContent =
+    products.length === 0
+      ? "လက်ကျန်ပစ္စည်း မရှိသေးပါ"
+      : "ရှာဖွေမှုနှင့် ကိုက်ညီသောပစ္စည်း မရှိပါ";
+  emptyDescription.textContent =
+    products.length === 0
+      ? "လက်ကျန်စာရင်းတွက်ရန် ဝင်ပစ္စည်းမှတ်တမ်းထည့်ပါ။"
+      : "အမည် သို့မဟုတ် အခြေအနေစစ်ထုတ်မှုကို ပြောင်းပြီး ထပ်ရှာပါ။";
+  document.getElementById("stock-empty").hidden = !isEmpty;
+  document.querySelector(".stock-table").hidden = isEmpty;
+  document.getElementById("stock-count-badge").textContent =
+    `${filteredProducts.length} မျိုး`;
+  filteredProducts.forEach((product) => {
     const row = document.createElement("tr");
     const name = document.createElement("td");
     name.className = "stock-product";
+    const icon = document.createElement("span");
+    icon.className = "stock-item-icon";
+    icon.setAttribute("aria-hidden", "true");
+    icon.textContent = "▣";
+    const info = document.createElement("span");
+    info.className = "stock-product-info";
     const title = document.createElement("strong");
     title.className = "stock-product-name";
     title.textContent = product.name;
-    const stats = document.createElement("div");
-    stats.className = "stock-product-stats";
-    [
-      ["ဝင်", product.incoming],
-      ["ထွက်", product.outgoing],
-      ["လက်ကျန်", product.incoming - product.outgoing],
-    ].forEach(([label, value]) => {
-      const stat = document.createElement("span");
-      const statLabel = document.createElement("span");
-      statLabel.textContent = label;
-      const statValue = document.createElement("strong");
-      statValue.textContent = formatMoney(value);
-      stat.append(statLabel, statValue);
-      stats.append(stat);
+    info.append(title);
+    name.append(icon, info);
+    const incoming = document.createElement("td");
+    incoming.className = "stock-quantity-incoming";
+    const balance = product.incoming - product.outgoing;
+    incoming.textContent =
+      balance > 0
+        ? `+${formatMoney(balance)}`
+        : balance < 0
+          ? `−${formatMoney(Math.abs(balance))}`
+          : "0";
+    const outgoing = document.createElement("td");
+    outgoing.className = "stock-quantity-outgoing";
+    const outgoingTotal = document.createElement("span");
+    outgoingTotal.className = "stock-out-total";
+    outgoingTotal.textContent =
+      product.outgoing > 0 ? `−${formatMoney(product.outgoing)}` : "0";
+    const saleControls = document.createElement("div");
+    saleControls.className = "stock-sale-controls";
+    const saleQuantity = document.createElement("input");
+    saleQuantity.className = "stock-sale-quantity";
+    saleQuantity.type = "number";
+    saleQuantity.min = "0.01";
+    saleQuantity.step = "any";
+    saleQuantity.value = "3";
+    saleQuantity.required = true;
+    saleQuantity.setAttribute(
+      "aria-label",
+      `${product.name} ရောင်းချမည့်အရေအတွက်`,
+    );
+    const saleButton = document.createElement("button");
+    saleButton.className = "stock-sale-button";
+    saleButton.type = "button";
+    saleButton.textContent = "ရောင်းရန်";
+    saleButton.addEventListener("click", async () => {
+      if (!saleQuantity.reportValidity()) return;
+      await recordQuickSale(
+        product.name,
+        Number(saleQuantity.value),
+        saleButton,
+      );
     });
-    name.append(title, stats);
-    row.append(name);
+    saleControls.append(saleQuantity, saleButton);
+    outgoing.append(outgoingTotal, saleControls);
+    outgoing.setAttribute(
+      "aria-label",
+      `${formatMoney(product.outgoing)} ခု ထွက်`,
+    );
+    const balanceCell = document.createElement("td");
+    balanceCell.className = `stock-balance ${
+      balance > 0 ? "" : "stock-balance-empty"
+    }`;
+    balanceCell.textContent = formatMoney(balance);
+    const statusCell = document.createElement("td");
+    const status = document.createElement("span");
+    status.className = `stock-status ${
+      balance > 0 ? "stock-status-in" : "stock-status-out"
+    }`;
+    status.textContent = balance > 0 ? "လက်ကျန်ရှိ" : "ပြတ်လပ်";
+    statusCell.append(status);
+    const actionCell = document.createElement("td");
+    const viewButton = document.createElement("button");
+    viewButton.className = "stock-view-button";
+    viewButton.type = "button";
+    viewButton.textContent = "View details";
+    viewButton.setAttribute(
+      "aria-label",
+      `${product.name} ပစ္စည်း၏ အသေးစိတ်ကိုကြည့်ရန်`,
+    );
+    viewButton.addEventListener("click", () =>
+      viewStockDetails(product.name),
+    );
+    const deleteButton = document.createElement("button");
+    deleteButton.className = "stock-delete-button";
+    deleteButton.type = "button";
+    deleteButton.textContent = "ဖျက်ရန်";
+    deleteButton.setAttribute(
+      "aria-label",
+      `${product.name} ပစ္စည်းကို ဖျက်ရန်`,
+    );
+    deleteButton.addEventListener("click", () =>
+      deleteStockProduct(product.name),
+    );
+    const actionControls = document.createElement("div");
+    actionControls.className = "stock-action-controls";
+    actionControls.append(viewButton, deleteButton);
+    actionCell.append(actionControls);
+    row.append(name, incoming, outgoing, balanceCell, statusCell, actionCell);
     body.append(row);
   });
 }
 
-function renderDetail() {
-  if (!document.getElementById("detail-list") || !filterDate || !filterText)
+async function recordQuickSale(productName, quantity, button) {
+  const record = normalizeDelivery({
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+    date: localDateString(new Date()),
+    movementType: "outgoing",
+    truck: "",
+    supplier: "Dashboard",
+    preparedBy: getAccount().email,
+    paidAmount: 0,
+    items: [{ name: productName, quantity, unitPrice: 0 }],
+    createdAt: new Date().toISOString(),
+    updatedAt: null,
+  });
+  const updatedDeliveries = [...deliveries, record];
+  const stockViolation = getStockViolation(updatedDeliveries);
+  if (stockViolation) {
+    window.alert(
+      `${productName} လက်ကျန် ${formatMoney(stockViolation.available)} ခုသာရှိပါသည်။ ${formatMoney(quantity)} ခု ရောင်း၍မရပါ။`,
+    );
     return;
-  const searchDate = filterDate.value;
+  }
+
+  const previous = deliveries;
+  const originalButtonText = button.textContent;
+  button.disabled = true;
+  button.textContent = "သိမ်းဆည်းနေ...";
+  deliveries = updatedDeliveries;
+  try {
+    if (
+      await saveDeliveries(createAuditEvent("create", null, record))
+    ) {
+      renderAll();
+      showMessage(`${productName} ${formatMoney(quantity)} ခု ရောင်းပြီးပါပြီ။`);
+    } else {
+      deliveries = previous;
+    }
+  } finally {
+    button.disabled = false;
+    button.textContent = originalButtonText;
+  }
+}
+
+async function deleteStockProduct(productName) {
+  const key = productKey(productName);
+  const affected = deliveries.filter((delivery) =>
+    delivery.items.some((item) => productKey(item.name) === key),
+  );
+  if (affected.length === 0) return;
+  if (
+    !window.confirm(
+      `"${productName}" ကို လက်ရှိ ${affected.length} ခုသောမှတ်တမ်းမှ ဖယ်ရှားမလား? အရင်အချက်အလက်ကို History တွင်ထားရှိပါမည်။`,
+    )
+  ) {
+    return;
+  }
+
+  const previous = deliveries;
+  const auditEventList = [];
+  const deletedIds = [];
+  const updatedDeliveries = [];
+  const updatedAt = new Date().toISOString();
+  deliveries.forEach((delivery) => {
+    const items = delivery.items.filter(
+      (item) => productKey(item.name) !== key,
+    );
+    if (items.length === delivery.items.length) {
+      updatedDeliveries.push(delivery);
+      return;
+    }
+    if (items.length === 0) {
+      deletedIds.push(delivery.id);
+      auditEventList.push(createAuditEvent("delete", delivery, null));
+      return;
+    }
+    const updated = { ...delivery, items, updatedAt };
+    updatedDeliveries.push(updated);
+    auditEventList.push(createAuditEvent("update", delivery, updated));
+  });
+
+  deliveries = updatedDeliveries;
+  const stockViolation = getStockViolation(deliveries);
+  if (stockViolation) {
+    deliveries = previous;
+    window.alert(
+      `${stockViolation.date} ရက်အတွက် ${stockViolation.item} ပစ္စည်းလက်ကျန် မလုံလောက်သွားမည်ဖြစ်သည်။ မှတ်တမ်းများကို မပြောင်းလဲပါ။`,
+    );
+    return;
+  }
+  if (await saveDeliveries(auditEventList, deletedIds)) {
+    renderAll();
+    showMessage(
+      `${productName} ကို စာရင်းမှဖယ်ရှားပြီး အရင်အချက်အလက်များကို History တွင် သိမ်းထားပါသည်။`,
+    );
+  } else {
+    deliveries = previous;
+  }
+}
+
+function viewStockDetails(productName) {
+  const key = productKey(productName);
+  const transactions = sortedDeliveries(deliveries).flatMap((delivery) =>
+    delivery.items
+      .filter((item) => productKey(item.name) === key)
+      .map((item) => ({ delivery, item })),
+  );
+  const totals = transactions.reduce(
+    (result, transaction) => {
+      if (transaction.delivery.movementType === "outgoing") {
+        result.outgoing += transaction.item.quantity;
+      } else {
+        result.incoming += transaction.item.quantity;
+      }
+      return result;
+    },
+    { incoming: 0, outgoing: 0 },
+  );
+  const existing = document.querySelector(".record-view-overlay");
+  if (existing) existing.remove();
+  const overlay = document.createElement("div");
+  overlay.className = "record-view-overlay";
+  overlay.setAttribute("role", "presentation");
+  const dialog = document.createElement("section");
+  dialog.className = "record-view-dialog";
+  dialog.setAttribute("role", "dialog");
+  dialog.setAttribute("aria-modal", "true");
+  dialog.setAttribute("aria-label", `${productName} ပစ္စည်းအသေးစိတ်`);
+  const transactionRows = transactions
+    .map(({ delivery, item }) => {
+      const outgoing = delivery.movementType === "outgoing";
+      const partnerLabel = outgoing ? "လက်ခံသူ" : "ပေးသွင်းသူ";
+      return `
+        <div class="stock-history-row">
+          <div class="stock-history-main">
+            <strong>${escapeHtml(delivery.date)} · ${
+              outgoing ? "ထွက်" : "ဝင်"
+            }</strong>
+            <span>ID ${escapeHtml(delivery.id)} · ${partnerLabel}: ${escapeHtml(
+              delivery.supplier || "—",
+            )}</span>
+          </div>
+          <div class="stock-history-quantity ${
+            outgoing ? "stock-quantity-outgoing" : "stock-quantity-incoming"
+          }">
+            ${outgoing ? "−" : "+"}${formatMoney(item.quantity)}
+            <span>× ${formatMoney(item.unitPrice)} ကျပ်</span>
+          </div>
+        </div>`;
+    })
+    .join("");
+  dialog.innerHTML = `
+    <header class="record-view-header">
+      <div>
+        <p class="record-view-eyebrow">ပစ္စည်းအသေးစိတ်</p>
+        <h2>${escapeHtml(productName)}</h2>
+      </div>
+      <button class="record-view-close" type="button" aria-label="ပိတ်ရန်">×</button>
+    </header>
+    <div class="record-view-summary stock-detail-summary">
+      <div><span>ဝင်ပစ္စည်း</span><strong>${formatMoney(totals.incoming)}</strong></div>
+      <div><span>ထွက်ပစ္စည်း</span><strong>${formatMoney(totals.outgoing)}</strong></div>
+      <div><span>လက်ကျန်</span><strong>${formatMoney(totals.incoming - totals.outgoing)}</strong></div>
+    </div>
+    <div class="record-view-items stock-history-list">
+      <div class="record-view-items-title">
+        <h3>အဝင် / အထွက်မှတ်တမ်း</h3>
+        <span>${transactions.length} ကြိမ်</span>
+      </div>
+      ${
+        transactionRows ||
+        '<div class="stock-history-empty">မှတ်တမ်းမရှိသေးပါ။</div>'
+      }
+    </div>`;
+  overlay.append(dialog);
+  document.body.append(overlay);
+  document.body.classList.add("record-view-open");
+  const close = () => {
+    overlay.remove();
+    document.body.classList.remove("record-view-open");
+    document.removeEventListener("keydown", onEscape);
+  };
+  const onEscape = (event) => {
+    if (event.key === "Escape") close();
+  };
+  dialog.querySelector(".record-view-close").addEventListener("click", close);
+  overlay.addEventListener("click", (event) => {
+    if (event.target === overlay) close();
+  });
+  document.addEventListener("keydown", onEscape);
+  dialog.querySelector(".record-view-close").focus();
+}
+
+function renderDetail() {
+  if (
+    !document.getElementById("detail-list") ||
+    !filterDate ||
+    !filterEndDate ||
+    !filterRecordType ||
+    !filterText
+  )
+    return;
+  const productSuggestions = document.getElementById("product-suggestions");
+  if (productSuggestions) {
+    const options = [...getStockBalances().values()]
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((product) => {
+        const option = document.createElement("option");
+        option.value = product.name;
+        return option;
+      });
+    productSuggestions.replaceChildren(...options);
+  }
+  const fromDate = filterDate.value;
+  const toDate = filterEndDate.value;
+  const movementType = filterRecordType.value;
   const searchText = filterText.value.trim().toLocaleLowerCase();
   const shown = sortedDeliveries(
     deliveries.filter((delivery) => {
-      if (searchDate && delivery.date !== searchDate) return false;
+      if (fromDate && delivery.date < fromDate) return false;
+      if (toDate && delivery.date > toDate) return false;
+      if (movementType !== "all" && delivery.movementType !== movementType)
+        return false;
       if (!searchText) return true;
       const itemMatch = delivery.items.some((item) =>
         item.name.toLocaleLowerCase().includes(searchText),
@@ -481,15 +859,55 @@ function renderDetail() {
     }),
   );
   const empty = shown.length === 0;
+  const pageCount = Math.max(1, Math.ceil(shown.length / DETAIL_PAGE_SIZE));
+  detailCurrentPage = Math.min(detailCurrentPage, pageCount);
+  const pageStart = (detailCurrentPage - 1) * DETAIL_PAGE_SIZE;
   document.getElementById("detail-empty").hidden = !empty;
-  const hasFilter = Boolean(searchDate || searchText);
+  const hasFilter = Boolean(
+    fromDate || toDate || movementType !== "all" || searchText,
+  );
   document.getElementById("detail-empty-title").textContent = hasFilter
     ? "တူညီသောမှတ်တမ်းမတွေ့ပါ"
     : "မှတ်တမ်း မရှိသေးပါ";
   document.getElementById("detail-empty-description").textContent = hasFilter
-    ? "ရှာဖွေနေသောစာသား သို့မဟုတ် ရက်စွဲကို ပြင်ပြီး ထပ်ကြိုးစားပါ။"
-    : "အပေါ်ဖောင်ဖြင့် မှတ်တမ်းအသစ်ထည့်ပါ။";
-  renderList(document.getElementById("detail-list"), shown);
+    ? "ရက်စွဲ၊ အမျိုးအစား သို့မဟုတ် ရှာဖွေစာသားကို ပြင်ပြီး ထပ်ကြိုးစားပါ။"
+    : "New Record ကိုနှိပ်ပြီး မှတ်တမ်းအသစ်ထည့်ပါ။";
+  renderList(
+    document.getElementById("detail-list"),
+    shown.slice(pageStart, pageStart + DETAIL_PAGE_SIZE),
+  );
+  renderDetailPagination(pageCount);
+}
+
+function renderDetailPagination(pageCount) {
+  const pagination = document.getElementById("detail-pagination");
+  const pageNumbers = document.getElementById("detail-page-numbers");
+  if (!pagination || !pageNumbers) return;
+  pagination.hidden = pageCount <= 1;
+  const previous = pagination.querySelector("[data-page-previous]");
+  const next = pagination.querySelector("[data-page-next]");
+  previous.disabled = detailCurrentPage <= 1;
+  next.disabled = detailCurrentPage >= pageCount;
+  previous.dataset.page = String(Math.max(1, detailCurrentPage - 1));
+  next.dataset.page = String(Math.min(pageCount, detailCurrentPage + 1));
+  pageNumbers.replaceChildren();
+  const firstPage = Math.max(
+    1,
+    Math.min(detailCurrentPage - 2, pageCount - 4),
+  );
+  const lastPage = Math.min(pageCount, firstPage + 4);
+  for (let page = firstPage; page <= lastPage; page += 1) {
+    const button = document.createElement("button");
+    button.className = `page-number${
+      page === detailCurrentPage ? " is-active" : ""
+    }`;
+    button.type = "button";
+    button.dataset.page = String(page);
+    button.textContent = String(page);
+    button.setAttribute("aria-label", `Page ${page}`);
+    if (page === detailCurrentPage) button.setAttribute("aria-current", "page");
+    pageNumbers.append(button);
+  }
 }
 
 function renderHistory() {
@@ -500,22 +918,36 @@ function renderHistory() {
     .getElementById("history-filter-text")
     .value.trim()
     .toLocaleLowerCase();
-  const shown = sortedDeliveries(
-    deliveries.filter((delivery) => {
-      if (searchDate && delivery.date !== searchDate) return false;
+  const shown = getHistoryEvents()
+    .filter((event) => {
+      const timestamp = event.timestamp ? new Date(event.timestamp) : null;
+      if (
+        searchDate &&
+        (!timestamp ||
+          Number.isNaN(timestamp.getTime()) ||
+          localDateString(timestamp) !== searchDate)
+      ) {
+        return false;
+      }
       if (!searchText) return true;
-      const itemMatch = delivery.items.some((item) =>
-        item.name.toLocaleLowerCase().includes(searchText),
-      );
-      const partnerMatch = delivery.supplier
-        .toLocaleLowerCase()
-        .includes(searchText);
-      const preparedByMatch = delivery.preparedBy
-        .toLocaleLowerCase()
-        .includes(searchText);
-      return itemMatch || partnerMatch || preparedByMatch;
-    }),
-  );
+      const record = event.after || event.before;
+      const searchable = [
+        event.actor,
+        event.recordId,
+        event.action,
+        record && record.supplier,
+        record && record.preparedBy,
+        record && record.truck,
+        ...(record ? record.items.map((item) => item.name) : []),
+      ]
+        .join(" ")
+        .toLocaleLowerCase();
+      return searchable.includes(searchText);
+    })
+    .sort(
+      (a, b) =>
+        String(b.timestamp || "").localeCompare(String(a.timestamp || "")),
+    );
 
   const empty = shown.length === 0;
   document.getElementById("history-empty").hidden = !empty;
@@ -525,8 +957,222 @@ function renderHistory() {
     : "မှတ်တမ်း မရှိသေးပါ";
   document.getElementById("history-empty-description").textContent = hasFilter
     ? "ရှာဖွေနေသောအချက်အလက်ကို ပြင်ပြီး ထပ်ကြိုးစားပါ။"
-    : "အသေးစိတ်စာမျက်နှာတွင် ထည့်သွင်းသောသိမ်းထားမှုမှတ်တမ်းများ ဒီတွင်ပေါ်လာမည်။";
-  renderList(document.getElementById("history-list"), shown);
+    : "စာရင်းအသစ်ထည့်သွင်းခြင်းနှင့် ပြင်ဆင်ခြင်းများကို ဒီတွင် သိမ်းထားပါမည်။";
+  historyList.replaceChildren();
+  shown.forEach((event) => {
+    const record = event.after || event.before;
+    const row = document.createElement("tr");
+    const timeCell = document.createElement("td");
+    const dateTime = event.timestamp ? new Date(event.timestamp) : null;
+    const dateText = document.createElement("strong");
+    const clockText = document.createElement("span");
+    dateText.textContent =
+      dateTime && !Number.isNaN(dateTime.getTime())
+        ? dateTime.toLocaleDateString("en-GB", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+          })
+        : "—";
+    clockText.textContent =
+      dateTime && !Number.isNaN(dateTime.getTime())
+        ? dateTime.toLocaleTimeString("en-GB")
+        : "—";
+    timeCell.className = "history-time";
+    timeCell.append(dateText, clockText);
+
+    const userCell = document.createElement("td");
+    const userName = document.createElement("strong");
+    userName.textContent = event.actor || "—";
+    userCell.append(userName);
+
+    const actionCell = document.createElement("td");
+    const actionBadge = document.createElement("span");
+    actionBadge.className = `history-action history-action-${event.action}`;
+    actionBadge.textContent = historyActionLabel(event.action);
+    actionCell.append(actionBadge);
+
+    const recordCell = document.createElement("td");
+    const recordType = document.createElement("strong");
+    const recordNumber = document.createElement("span");
+    recordType.textContent = record
+      ? record.movementType === "outgoing"
+        ? "ထွက်ပစ္စည်း"
+        : "ဝင်ပစ္စည်း"
+      : "စာရင်း";
+    recordNumber.textContent = `ID ${event.recordId || "—"}`;
+    recordCell.className = "history-record";
+    recordCell.append(recordType, recordNumber);
+
+    const viewCell = document.createElement("td");
+    const viewButton = document.createElement("button");
+    viewButton.className = "history-view-button";
+    viewButton.type = "button";
+    viewButton.textContent =
+      event.action === "update" || event.action === "payment"
+        ? "View changes"
+        : "View";
+    viewButton.addEventListener("click", () => viewAuditEvent(event.id));
+    viewCell.append(viewButton);
+
+    row.append(timeCell, userCell, actionCell, recordCell, viewCell);
+    historyList.append(row);
+  });
+}
+
+function getHistoryEvents() {
+  const events = [...auditEvents];
+  const recordedIds = new Set(events.map((event) => String(event.recordId)));
+  deliveries.forEach((delivery) => {
+    if (recordedIds.has(String(delivery.id))) return;
+    events.push({
+      id: `existing-${delivery.id}`,
+      timestamp: delivery.createdAt || delivery.updatedAt,
+      actor: delivery.preparedBy || "—",
+      action: "existing",
+      recordId: delivery.id,
+      before: null,
+      after: normalizeDelivery(delivery),
+    });
+  });
+  return events;
+}
+
+function historyActionLabel(action) {
+  if (action === "create") return "Create";
+  if (action === "update") return "Update";
+  if (action === "payment") return "Payment";
+  if (action === "delete") return "Delete";
+  return "Existing";
+}
+
+function auditValue(key, value) {
+  if (key === "movementType")
+    return value === "outgoing" ? "ထွက်ပစ္စည်း" : "ဝင်ပစ္စည်း";
+  if (key === "paidAmount") return `${formatMoney(value || 0)} ကျပ်`;
+  if (key === "items")
+    return value
+      .map(
+        (item) =>
+          `${item.name} (${formatMoney(item.quantity)} × ${formatMoney(item.unitPrice)})`,
+      )
+      .join("၊ ");
+  return String(value || "—");
+}
+
+function auditChanges(before, after) {
+  if (!before || !after) return [];
+  const fields = [
+    ["date", "ရက်စွဲ"],
+    ["movementType", "အမျိုးအစား"],
+    ["truck", "ကား"],
+    ["supplier", "ပေးသွင်းသူ / လက်ခံသူ"],
+    ["preparedBy", "ပြင်ဆင်တင်ပြသူ"],
+    ["paidAmount", "ပေးချေငွေ"],
+    ["items", "ပစ္စည်းများ"],
+  ];
+  return fields
+    .filter(
+      ([key]) => JSON.stringify(before[key]) !== JSON.stringify(after[key]),
+    )
+    .map(([key, label]) => ({
+      label,
+      before: auditValue(key, before[key]),
+      after: auditValue(key, after[key]),
+    }));
+}
+
+function viewAuditEvent(id) {
+  const event = getHistoryEvents().find((item) => item.id === id);
+  if (!event) return;
+  const record = event.after || event.before;
+  if (!record) return;
+  const existing = document.querySelector(".record-view-overlay");
+  if (existing) existing.remove();
+  const changes = auditChanges(event.before, event.after);
+  const itemRows = record.items
+    .map(
+      (item) => `
+        <div class="record-view-item">
+          <div><strong>${escapeHtml(item.name)}</strong><span>${formatMoney(item.quantity)} × ${formatMoney(item.unitPrice)} ကျပ်</span></div>
+          <strong>${formatMoney(item.quantity * item.unitPrice)} ကျပ်</strong>
+        </div>`,
+    )
+    .join("");
+  const overlay = document.createElement("div");
+  overlay.className = "record-view-overlay";
+  overlay.setAttribute("role", "presentation");
+  const dialog = document.createElement("section");
+  dialog.className = "record-view-dialog";
+  dialog.setAttribute("role", "dialog");
+  dialog.setAttribute("aria-modal", "true");
+  dialog.setAttribute("aria-label", "စာရင်းမှတ်တမ်းအသေးစိတ်");
+  const eventTime = event.timestamp
+    ? new Date(event.timestamp).toLocaleString("en-GB")
+    : "—";
+  const total = recordTotal(record);
+  const changeMarkup = changes.length
+    ? `
+      <section class="history-change-list">
+        <h3>ပြောင်းလဲထားသောအချက်များ</h3>
+        ${changes
+          .map(
+            (change) => `
+              <div class="history-change-row">
+                <strong>${escapeHtml(change.label)}</strong>
+                <span>${escapeHtml(change.before)}</span>
+                <span aria-hidden="true">→</span>
+                <span>${escapeHtml(change.after)}</span>
+              </div>`,
+          )
+          .join("")}
+      </section>`
+    : "";
+  dialog.innerHTML = `
+    <header class="record-view-header">
+      <div>
+        <p class="record-view-eyebrow">စာရင်းမှတ်တမ်း · ${historyActionLabel(event.action)}</p>
+        <h2>${record.movementType === "outgoing" ? "ထွက်ပစ္စည်း" : "ဝင်ပစ္စည်း"} · ID ${escapeHtml(event.recordId)}</h2>
+      </div>
+      <button class="record-view-close" type="button" aria-label="ပိတ်ရန်">×</button>
+    </header>
+    <div class="record-view-meta">
+      <div class="record-view-meta-card"><span>အချိန်</span><strong>${escapeHtml(eventTime)}</strong></div>
+      <div class="record-view-meta-card"><span>အသုံးပြုသူ</span><strong>${escapeHtml(event.actor || "—")}</strong></div>
+      <div class="record-view-meta-card"><span>ရက်စွဲ</span><strong>${escapeHtml(record.date)}</strong></div>
+      <div class="record-view-meta-card"><span>ပေးသွင်းသူ / လက်ခံသူ</span><strong>${escapeHtml(record.supplier || "—")}</strong></div>
+      <div class="record-view-meta-card"><span>ကား / အမျိုးအစား</span><strong>${escapeHtml(record.truck || "ထွက်ပစ္စည်း")}</strong></div>
+      <div class="record-view-meta-card"><span>ပြင်ဆင်တင်ပြသူ</span><strong>${escapeHtml(record.preparedBy || "—")}</strong></div>
+    </div>
+    ${changeMarkup}
+    <div class="record-view-items">
+      <div class="record-view-items-title"><h3>မှတ်တမ်းတင်ထားသော ပစ္စည်းများ</h3><span>ပစ္စည်း ${record.items.length} ခု</span></div>
+      ${itemRows || '<div class="record-view-item">ပစ္စည်းမရှိပါ</div>'}
+    </div>
+    <footer class="record-view-summary">
+      <div><span>စုစုပေါင်း</span><strong>${formatMoney(total)} ကျပ်</strong></div>
+      <div><span>ပေးချေငွေ</span><strong>${formatMoney(record.paidAmount)} ကျပ်</strong></div>
+      <div><span>လုပ်ဆောင်ချက်</span><strong>${historyActionLabel(event.action)}</strong></div>
+    </footer>
+  `;
+  overlay.append(dialog);
+  document.body.append(overlay);
+  document.body.classList.add("record-view-open");
+  const close = () => {
+    overlay.remove();
+    document.body.classList.remove("record-view-open");
+  };
+  dialog.querySelector(".record-view-close").addEventListener("click", close);
+  overlay.addEventListener("click", (clickEvent) => {
+    if (clickEvent.target === overlay) close();
+  });
+  document.addEventListener("keydown", function onEscape(keyEvent) {
+    if (keyEvent.key === "Escape") {
+      close();
+      document.removeEventListener("keydown", onEscape);
+    }
+  });
+  dialog.querySelector(".record-view-close").focus();
 }
 
 function renderList(list, records) {
@@ -571,96 +1217,125 @@ function createDeliveryCard(delivery) {
     delivery.movementType === "incoming" ? Math.max(0, total - paid) : 0;
   const card = document.createElement("article");
   card.className = "delivery-card";
-  const main = document.createElement("div");
-  main.className = "delivery-main";
-
-  const info = document.createElement("div");
-  info.className = "delivery-info";
   const tile = document.createElement("div");
   tile.className = "date-tile";
   const date = new Date(`${delivery.date}T00:00:00`);
-  tile.textContent = Number.isNaN(date.getTime())
-    ? delivery.date
-    : new Intl.DateTimeFormat("my-MM", {
-        day: "2-digit",
-        month: "short",
-      }).format(date);
+  if (Number.isNaN(date.getTime())) {
+    tile.textContent = delivery.date;
+  } else {
+    const month = document.createElement("span");
+    month.className = "date-month";
+    month.textContent = new Intl.DateTimeFormat("en-US", {
+      month: "short",
+    }).format(date);
+    const day = document.createElement("strong");
+    day.className = "date-day";
+    day.textContent = new Intl.DateTimeFormat("en-US", {
+      day: "2-digit",
+    }).format(date);
+    const year = document.createElement("span");
+    year.className = "date-year";
+    year.textContent = new Intl.DateTimeFormat("en-US", {
+      year: "numeric",
+    }).format(date);
+    tile.append(month, day, year);
+  }
+
+  const main = document.createElement("div");
+  main.className = "delivery-main";
+  const info = document.createElement("div");
+  info.className = "delivery-info";
   const description = document.createElement("div");
   const title = document.createElement("h3");
-  title.textContent =
-    delivery.movementType === "outgoing"
-      ? `ထွက်ပစ္စည်း · ${delivery.truck || "ထွက်ပစ္စည်းမှတ်တမ်း"}`
-      : `ဝင်ပစ္စည်း · ကား - ${delivery.truck}`;
+  title.textContent = `${
+    delivery.movementType === "outgoing" ? "Customer" : "Supplier"
+  } : ${delivery.supplier || "မပြုလုပ်ထားပါ"}`;
   const people = document.createElement("p");
-  const partnerLabel =
-    delivery.movementType === "outgoing" ? "လက်ခံသူ" : "ပေးသွင်းသူ";
-  people.textContent = `${partnerLabel} - ${delivery.supplier || "မပြုလုပ်ထားပါ"} · ပြင်ဆင်တင်ပြသူ - ${delivery.preparedBy || "မပြုလုပ်ထားပါ"} · ပစ္စည်း ${delivery.items.length} ခု`;
+  people.className = "delivery-prepared";
+  people.textContent = `Prepared By : ${delivery.preparedBy || "မပြုလုပ်ထားပါ"}`;
   const recordedAt = document.createElement("p");
   recordedAt.className = "recorded-at";
-  recordedAt.textContent = `မှတ်တမ်းတင်ချိန် - ${formatCreatedAt(delivery)}`;
+  recordedAt.textContent = `Created At : ${formatCreatedAt(delivery)}`;
   description.append(title, people, recordedAt);
-  info.append(tile, description);
+  info.append(description);
 
   const amountBlock = document.createElement("div");
   amountBlock.className = "delivery-amount";
+  const amountLabel = document.createElement("span");
+  amountLabel.className = "delivery-amount-label";
+  amountLabel.textContent = "Total Amount";
   const amountText = document.createElement("strong");
-  amountText.textContent = `${formatMoney(total)} ကျပ်`;
+  amountText.textContent = `${formatMoney(total)} MMK`;
   const badge = document.createElement("span");
-  badge.className = `badge ${due > 0 ? "badge-unpaid" : "badge-paid"}`;
+  badge.className = `badge ${
+    delivery.movementType === "outgoing"
+      ? "badge-outgoing"
+      : due > 0
+        ? "badge-unpaid"
+        : "badge-paid"
+  }`;
   badge.textContent =
     delivery.movementType === "outgoing"
       ? "ထွက်ပစ္စည်း"
       : due > 0
-        ? `ကျန်ငွေ ${formatMoney(due)} ကျပ်`
-        : "အပြီးပေးချေပြီး";
-  amountBlock.append(amountText, badge);
+        ? "Unpaid"
+        : "Paid";
+  amountBlock.append(amountLabel, amountText, badge);
   main.append(info, amountBlock);
-  card.append(main);
 
   const itemList = document.createElement("div");
   itemList.className = "delivery-items";
+  const itemHeader = document.createElement("div");
+  itemHeader.className = "delivery-items-header";
+  ["Item", "Quantity", "Unit Price (MMK)", "Total (MMK)"].forEach((label) => {
+    const cell = document.createElement("span");
+    cell.textContent = label;
+    itemHeader.append(cell);
+  });
+  itemList.append(itemHeader);
   delivery.items.forEach((item) => {
     const row = document.createElement("div");
     row.className = "delivery-item";
     const name = document.createElement("span");
     name.textContent = item.name;
     const quantity = document.createElement("span");
-    quantity.textContent = `${formatMoney(item.quantity)} × ${formatMoney(item.unitPrice)}`;
+    quantity.textContent = formatMoney(item.quantity);
+    const unitPrice = document.createElement("span");
+    unitPrice.textContent = formatMoney(item.unitPrice);
     const lineTotal = document.createElement("strong");
-    lineTotal.textContent = `${formatMoney(item.quantity * item.unitPrice)} ကျပ်`;
-    row.append(name, quantity, lineTotal);
+    lineTotal.textContent = formatMoney(item.quantity * item.unitPrice);
+    row.append(name, quantity, unitPrice, lineTotal);
     itemList.append(row);
   });
-  card.append(itemList);
 
   const actions = document.createElement("div");
   actions.className = "delivery-actions";
   const viewButton = document.createElement("button");
   viewButton.className = "small-button";
   viewButton.type = "button";
-  viewButton.textContent = "View";
+  viewButton.textContent = "◉ View";
   viewButton.addEventListener("click", () => viewDelivery(delivery.id));
   actions.append(viewButton);
   if (due > 0) {
     const paidButton = document.createElement("button");
     paidButton.className = "small-button";
     paidButton.type = "button";
-    paidButton.textContent = "Paid";
+    paidButton.textContent = "✓ Paid";
     paidButton.addEventListener("click", () => markPaid(delivery.id));
     actions.append(paidButton);
   }
   const editButton = document.createElement("button");
   editButton.className = "small-button";
   editButton.type = "button";
-  editButton.textContent = "Edit";
+  editButton.textContent = "✎ Edit";
   editButton.addEventListener("click", () => editDelivery(delivery.id));
   const deleteButton = document.createElement("button");
   deleteButton.className = "small-button delete";
   deleteButton.type = "button";
-  deleteButton.textContent = "Delete";
+  deleteButton.textContent = "▣ Delete";
   deleteButton.addEventListener("click", () => deleteDelivery(delivery.id));
   actions.append(editButton, deleteButton);
-  card.append(actions);
+  card.append(tile, main, itemList, actions);
   return card;
 }
 
@@ -769,12 +1444,11 @@ function editDelivery(id) {
   document.getElementById("supplier-name").value = delivery.supplier;
   document.getElementById("prepared-by").value = delivery.preparedBy;
   paidAmountInput.value = String(delivery.paidAmount);
+  document.getElementById("item-picker-input").value = "";
   syncMovementFields();
   itemsBody.replaceChildren();
   delivery.items.forEach((item) => createItemRow(item));
   updateFormTotal();
-  document.getElementById("form-eyebrow").textContent =
-    "ရှိပြီးသားမှတ်တမ်း ပြင်ဆင်ခြင်း";
   document.getElementById("form-title").textContent =
     "မှတ်တမ်းအသေးစိတ် ပြင်ရန်";
   document.getElementById("save-button").textContent = "ပြောင်းလဲမှုသိမ်းရန်";
@@ -790,13 +1464,13 @@ function resetForm() {
   document.getElementById("movement-type").value = "incoming";
   document.getElementById("truck-name").value = "";
   paidAmountInput.value = "0";
+  document.getElementById("item-picker-input").value = "";
   itemsBody.replaceChildren();
   createItemRow();
   updateFormTotal();
-  document.getElementById("form-eyebrow").textContent = "မှတ်တမ်းအသစ်";
   document.getElementById("form-title").textContent =
-    "ဝင်/ထွက်ပစ္စည်းကို မှတ်တမ်းတင်ရန်";
-  document.getElementById("save-button").textContent = "မှတ်တမ်းသိမ်းရန်";
+    "Record Information";
+  document.getElementById("save-button").textContent = "Save Record";
   document.getElementById("cancel-edit").hidden = true;
   syncMovementFields();
 }
@@ -827,11 +1501,16 @@ function syncMovementFields() {
 async function markPaid(id) {
   const delivery = deliveries.find((record) => record.id === id);
   if (!delivery) return;
+  const before = normalizeDelivery(delivery);
   const previousPaidAmount = delivery.paidAmount;
   const previousUpdatedAt = delivery.updatedAt;
   delivery.paidAmount = recordTotal(delivery);
   delivery.updatedAt = new Date().toISOString();
-  if (await saveDeliveries()) {
+  if (
+    await saveDeliveries(
+      createAuditEvent("payment", before, delivery),
+    )
+  ) {
     renderAll();
     showMessage("ကျန်ငွေအားလုံးကို ပေးပြီးသားအဖြစ် သတ်မှတ်ထားသည်။");
   } else {
@@ -843,6 +1522,8 @@ async function markPaid(id) {
 async function deleteDelivery(id) {
   if (!window.confirm("ဒီမှတ်တမ်းကို ဖျက်မလား?")) return;
   const previous = deliveries;
+  const deletedRecord = deliveries.find((record) => record.id === id);
+  if (!deletedRecord) return;
   deliveries = deliveries.filter((delivery) => delivery.id !== id);
   const stockViolation = getStockViolation(deliveries);
   if (stockViolation) {
@@ -852,9 +1533,12 @@ async function deleteDelivery(id) {
     );
     return;
   }
-  if (await saveDeliveries()) {
-    await window.DailyAuditStore.markDeleted(id);
-    if (navigator.onLine) synchronizePending();
+  if (
+    await saveDeliveries(
+      createAuditEvent("delete", deletedRecord, null),
+      id,
+    )
+  ) {
     renderAll();
     showMessage("မှတ်တမ်းဖျက်ပြီးပါပြီ။");
   } else {
@@ -944,17 +1628,16 @@ function getVisibleExportRecords() {
       }),
     );
   }
-  if (pageName === "dashboard") {
-    const date = document.getElementById("dashboard-filter-date")?.value || "";
-    return sortedDeliveries(
-      deliveries.filter((delivery) => !date || delivery.date === date),
-    );
-  }
-  const date = filterDate?.value || "";
+  const fromDate = filterDate?.value || "";
+  const toDate = filterEndDate?.value || "";
+  const movementType = filterRecordType?.value || "all";
   const text = filterText?.value.trim().toLocaleLowerCase() || "";
   return sortedDeliveries(
     deliveries.filter((delivery) => {
-      if (date && delivery.date !== date) return false;
+      if (fromDate && delivery.date < fromDate) return false;
+      if (toDate && delivery.date > toDate) return false;
+      if (movementType !== "all" && delivery.movementType !== movementType)
+        return false;
       if (!text) return true;
       return (
         delivery.supplier.toLocaleLowerCase().includes(text) ||
@@ -1028,17 +1711,15 @@ function openExportDialog(format) {
   });
 
   const pageName = document.body.dataset.page;
-  if (pageName === "detail" && filterDate?.value) {
+  if (
+    pageName === "detail" &&
+    filterDate?.value &&
+    filterDate.value === filterEndDate?.value
+  ) {
     overlay.querySelector("#export-date").value = filterDate.value;
   } else if (pageName === "history") {
     const historyDate = document.getElementById("history-filter-date")?.value;
     if (historyDate) overlay.querySelector("#export-date").value = historyDate;
-  } else if (pageName === "dashboard") {
-    const dashboardDate = document.getElementById(
-      "dashboard-filter-date",
-    )?.value;
-    if (dashboardDate)
-      overlay.querySelector("#export-date").value = dashboardDate;
   }
 
   overlay
@@ -1339,8 +2020,13 @@ if (form)
       return;
     }
     deliveries = updatedDeliveries;
-    if (await saveDeliveries()) {
+    if (
+      await saveDeliveries(
+        createAuditEvent(existing ? "update" : "create", existing, record),
+      )
+    ) {
       const wasEditing = Boolean(existing);
+      detailCurrentPage = 1;
       resetForm();
       renderAll();
       showMessage(
@@ -1356,9 +2042,17 @@ if (form)
 const addItemButton = document.getElementById("add-item-button");
 if (addItemButton)
   addItemButton.addEventListener("click", () => {
-    createItemRow();
+    const itemPicker = document.getElementById("item-picker-input");
+    createItemRow({ name: itemPicker.value.trim() });
+    itemPicker.value = "";
     updateFormTotal();
     itemsBody.lastElementChild.querySelector(".item-name").focus();
+  });
+const resetFormButton = document.getElementById("reset-form-button");
+if (resetFormButton)
+  resetFormButton.addEventListener("click", () => {
+    resetForm();
+    showMessage("ဖောင်ကို ရှင်းလင်းပြီးပါပြီ။");
   });
 
 if (itemsBody) itemsBody.addEventListener("input", updateFormTotal);
@@ -1380,14 +2074,42 @@ if (paidAmountInput)
 const movementTypeInput = document.getElementById("movement-type");
 if (movementTypeInput)
   movementTypeInput.addEventListener("change", syncMovementFields);
-if (filterDate) filterDate.addEventListener("input", renderDetail);
-if (filterText) filterText.addEventListener("input", renderDetail);
-const clearDetailFilter = document.getElementById("clear-filter");
-if (clearDetailFilter)
-  clearDetailFilter.addEventListener("click", () => {
-    filterDate.value = "";
-    filterText.value = "";
+function applyDetailFilters() {
+  detailCurrentPage = 1;
+  renderDetail();
+}
+if (filterDate) filterDate.addEventListener("input", applyDetailFilters);
+if (filterEndDate) filterEndDate.addEventListener("input", applyDetailFilters);
+if (filterRecordType)
+  filterRecordType.addEventListener("change", applyDetailFilters);
+if (filterText) filterText.addEventListener("input", applyDetailFilters);
+const searchRecordsButton = document.getElementById("search-records-button");
+if (searchRecordsButton)
+  searchRecordsButton.addEventListener("click", applyDetailFilters);
+const detailPagination = document.getElementById("detail-pagination");
+if (detailPagination)
+  detailPagination.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-page]");
+    if (!button || button.disabled) return;
+    detailCurrentPage = Number(button.dataset.page);
     renderDetail();
+  });
+const newRecordButton = document.getElementById("new-record-button");
+if (newRecordButton)
+  newRecordButton.addEventListener("click", () => {
+    if (editingId) {
+      if (!window.confirm("ပြင်ဆင်နေသောမှတ်တမ်းကို ပယ်ဖျက်ပြီး အသစ်စမလား?"))
+        return;
+      resetForm();
+    }
+    filterDate.value = "";
+    filterEndDate.value = "";
+    filterRecordType.value = "all";
+    filterText.value = "";
+    detailCurrentPage = 1;
+    renderDetail();
+    form.scrollIntoView({ behavior: "smooth", block: "start" });
+    deliveryDate.focus();
   });
 const historyFilterDate = document.getElementById("history-filter-date");
 const historyFilterText = document.getElementById("history-filter-text");
@@ -1402,6 +2124,12 @@ if (clearHistoryFilter)
     document.getElementById("history-filter-text").value = "";
     renderHistory();
   });
+const stockFilterText = document.getElementById("stock-filter-text");
+const stockFilterStatus = document.getElementById("stock-filter-status");
+if (stockFilterText)
+  stockFilterText.addEventListener("input", renderStock);
+if (stockFilterStatus)
+  stockFilterStatus.addEventListener("change", renderStock);
 const exportJsonButton = document.getElementById("export-json-button");
 if (exportJsonButton) exportJsonButton.addEventListener("click", exportJson);
 const importJsonButton = document.getElementById("import-json-button");
@@ -1433,16 +2161,6 @@ if (logoutButton)
     localStorage.removeItem("daily-audit-session-v1");
     window.location.replace("login.html");
   });
-const dashboardFilterDate = document.getElementById("dashboard-filter-date");
-if (dashboardFilterDate)
-  dashboardFilterDate.addEventListener("input", renderDashboard);
-const dashboardClearDate = document.getElementById("dashboard-clear-date");
-if (dashboardClearDate)
-  dashboardClearDate.addEventListener("click", () => {
-    dashboardFilterDate.value = "";
-    renderDashboard();
-  });
-
 const sidebarToggle = document.getElementById("sidebar-toggle");
 const sidebarBackdrop = document.getElementById("sidebar-backdrop");
 function setSidebarOpen(open) {
@@ -1467,6 +2185,28 @@ if (itemsBody) {
   createItemRow();
   updateFormTotal();
   if (document.getElementById("movement-type")) syncMovementFields();
+}
+if (form && itemsBody) {
+  const params = new URLSearchParams(window.location.search);
+  const itemName = params.get("item")?.trim().slice(0, 100);
+  if (
+    params.get("movementType") === "outgoing" &&
+    itemName &&
+    document.getElementById("movement-type")
+  ) {
+    const requestedQuantity = Number(params.get("quantity"));
+    document.getElementById("movement-type").value = "outgoing";
+    syncMovementFields();
+    itemsBody.replaceChildren();
+    createItemRow({
+      name: itemName,
+      quantity:
+        Number.isFinite(requestedQuantity) && requestedQuantity > 0
+          ? requestedQuantity
+          : 1,
+    });
+    updateFormTotal();
+  }
 }
 requestPersistentStorage();
 showPage(document.body.dataset.page || "dashboard");

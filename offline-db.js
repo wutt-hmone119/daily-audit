@@ -2,7 +2,7 @@
 
 (function () {
   const DATABASE_NAME = "daily-audit-local-v1";
-  const DATABASE_VERSION = 1;
+  const DATABASE_VERSION = 2;
   const LEGACY_DELIVERIES_KEY = "daily-audit-deliveries-v1";
   let databasePromise;
 
@@ -28,6 +28,9 @@
         }
         if (!database.objectStoreNames.contains("credentials")) {
           database.createObjectStore("credentials", { keyPath: "email" });
+        }
+        if (!database.objectStoreNames.contains("auditEvents")) {
+          database.createObjectStore("auditEvents", { keyPath: "id" });
         }
       };
       request.onsuccess = () => {
@@ -158,9 +161,65 @@
     listDeletions: () => readAll("deletions"),
     putDelivery: (delivery) =>
       write("deliveries", (store) => store.put(delivery)),
-    putDeliveries: (deliveries) =>
-      write("deliveries", (store) => {
-        deliveries.forEach((delivery) => store.put(delivery));
+    putDeliveries: (deliveries, auditEvents = [], deletedIds = []) =>
+      (async () => {
+        const database = await openDatabase();
+        const eventList = Array.isArray(auditEvents)
+          ? auditEvents
+          : auditEvents
+            ? [auditEvents]
+            : [];
+        const deletionList = Array.isArray(deletedIds)
+          ? deletedIds
+          : deletedIds
+            ? [deletedIds]
+            : [];
+        const storeNames = ["deliveries"];
+        if (eventList.length) storeNames.push("auditEvents");
+        if (deletionList.length) storeNames.push("deletions");
+        return new Promise((resolve, reject) => {
+          const transaction = database.transaction(storeNames, "readwrite");
+          const deliveryStore = transaction.objectStore("deliveries");
+          deliveries.forEach((delivery) => deliveryStore.put(delivery));
+          deletionList.forEach((deletedId) => {
+            deliveryStore.delete(String(deletedId));
+            transaction
+              .objectStore("deletions")
+              .put({ id: String(deletedId), syncStatus: "pending" });
+          });
+          if (eventList.length) {
+            eventList.forEach((auditEvent) => {
+              transaction
+                .objectStore("auditEvents")
+                .put({ ...auditEvent, syncStatus: "pending" });
+            });
+          }
+          transaction.oncomplete = resolve;
+          transaction.onerror = () =>
+            reject(
+              transaction.error || new Error("Could not save audit records."),
+            );
+          transaction.onabort = () =>
+            reject(
+              transaction.error || new Error("Could not save audit records."),
+            );
+        });
+      })(),
+    listAuditEvents: () => readAll("auditEvents"),
+    putAuditEvents: (events) =>
+      write("auditEvents", (store) => {
+        events.forEach((event) => store.put(event));
+      }),
+    markAuditEventsSynced: (ids) =>
+      write("auditEvents", (store) => {
+        ids.forEach((id) => {
+          const request = store.get(String(id));
+          request.onsuccess = () => {
+            if (request.result) {
+              store.put({ ...request.result, syncStatus: "synced" });
+            }
+          };
+        });
       }),
     markDeleted: (id) =>
       write("deliveries", (store) => store.delete(String(id))).then(() =>

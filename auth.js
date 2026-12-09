@@ -2,6 +2,7 @@
 
 const ACCOUNT_KEY = "daily-audit-account-v1";
 const SESSION_KEY = "daily-audit-session-v1";
+const REMEMBER_EMAIL_KEY = "daily-audit-remember-email-v1";
 
 function getAccount() {
   try {
@@ -169,9 +170,31 @@ function logout() {
 if (document.body.dataset.authPage) {
   const loginForm = document.getElementById("login-form");
   if (loginForm) {
+    const emailInput = document.getElementById("email");
+    const rememberMe = document.getElementById("remember-me");
+    const rememberedEmail = localStorage.getItem(REMEMBER_EMAIL_KEY);
+    if (rememberedEmail && emailInput && rememberMe) {
+      emailInput.value = rememberedEmail;
+      rememberMe.checked = true;
+    }
+    if (rememberMe) {
+      rememberMe.addEventListener("change", () => {
+        if (!rememberMe.checked) {
+          localStorage.removeItem(REMEMBER_EMAIL_KEY);
+        }
+      });
+    }
+    const saveRememberedEmail = (email) => {
+      if (!rememberMe) return;
+      if (rememberMe.checked) {
+        localStorage.setItem(REMEMBER_EMAIL_KEY, email.toLowerCase());
+      } else {
+        localStorage.removeItem(REMEMBER_EMAIL_KEY);
+      }
+    };
     loginForm.addEventListener("submit", async (event) => {
       event.preventDefault();
-      const email = document.getElementById("email").value.trim();
+      const email = emailInput.value.trim();
       const password = document.getElementById("password").value;
       const message = document.getElementById("login-message");
       if (!isGmail(email)) {
@@ -192,6 +215,7 @@ if (document.body.dataset.authPage) {
             email.toLowerCase() === account.email.toLowerCase() &&
             (await verifyOfflineCredential(email, password))
           ) {
+            saveRememberedEmail(email);
             localStorage.setItem(SESSION_KEY, "active");
             window.location.replace("Dashboard.html");
             return;
@@ -203,6 +227,7 @@ if (document.body.dataset.authPage) {
           return;
         }
         await saveOfflineCredential(result.email, password);
+        saveRememberedEmail(email);
         localStorage.setItem(SESSION_KEY, "active");
         window.location.replace("Dashboard.html");
       } catch {
@@ -213,6 +238,7 @@ if (document.body.dataset.authPage) {
           (!localAccount.email && password === "123456")
         ) {
           if (!localAccount.email) await saveOfflineCredential(email, password);
+          saveRememberedEmail(email);
           localStorage.setItem(SESSION_KEY, "active");
           window.location.replace("Dashboard.html");
         } else {
@@ -224,20 +250,6 @@ if (document.body.dataset.authPage) {
   }
 
   const resetPasswordButton = document.getElementById("reset-password-button");
-  const forgotPasswordButton = document.getElementById(
-    "forgot-password-button",
-  );
-  if (forgotPasswordButton) {
-    forgotPasswordButton.addEventListener("click", () => {
-      const emailInput = document.getElementById("email");
-      const message = document.getElementById("login-message");
-      emailInput.focus();
-      if (!emailInput.value.trim()) {
-        message.textContent =
-          "Gmail ထည့်ပြီး password ပြန်သတ်မှတ်ရန်ကို နှိပ်ပါ။";
-      }
-    });
-  }
   if (resetPasswordButton) {
     resetPasswordButton.addEventListener("click", async () => {
       const emailInput = document.getElementById("email");

@@ -199,6 +199,71 @@ async function syncDeliveries(deliveries, deletedIds = []) {
   }
 }
 
+async function getAuditEvents() {
+  const [rows] = await pool.query(`
+    SELECT id, event_time, actor, action, record_id, before_data, after_data
+    FROM audit_events
+    ORDER BY event_time DESC, created_at DESC
+    LIMIT 5000
+  `);
+  return rows.map((row) => ({
+    id: row.id,
+    timestamp: row.event_time,
+    actor: row.actor,
+    action: row.action,
+    recordId: row.record_id,
+    before: row.before_data ? JSON.parse(row.before_data) : null,
+    after: row.after_data ? JSON.parse(row.after_data) : null,
+  }));
+}
+
+async function syncAuditEvents(events) {
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    for (const event of events) {
+      if (
+        !event ||
+        typeof event !== "object" ||
+        !String(event.id || "").trim() ||
+        !String(event.recordId || "").trim() ||
+        !["create", "update", "payment", "delete"].includes(event.action) ||
+        !Number.isFinite(Date.parse(event.timestamp))
+      ) {
+        throw new Error("An audit event contains invalid fields.");
+      }
+      const before =
+        event.before && typeof event.before === "object"
+          ? JSON.stringify(event.before)
+          : null;
+      const after =
+        event.after && typeof event.after === "object"
+          ? JSON.stringify(event.after)
+          : null;
+      await connection.query(
+        `INSERT IGNORE INTO audit_events
+          (id, event_time, actor, action, record_id, before_data, after_data)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [
+          String(event.id).slice(0, 100),
+          new Date(event.timestamp).toISOString(),
+          String(event.actor || "").slice(0, 255),
+          event.action,
+          String(event.recordId).slice(0, 100),
+          before,
+          after,
+        ],
+      );
+    }
+    await connection.commit();
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
 async function ensureDefaultAccount() {
   await pool.query(
     "INSERT IGNORE INTO accounts (email,password_hash) VALUES (?,?)",
@@ -222,6 +287,20 @@ async function handleApi(request, response, urlPath) {
       Array.isArray(body.deletedIds) ? body.deletedIds : [],
     );
     json(response, 200, { deliveries: await getDeliveries() });
+    return true;
+  }
+  if (urlPath === "/api/audit-events" && request.method === "GET") {
+    json(response, 200, { events: await getAuditEvents() });
+    return true;
+  }
+  if (urlPath === "/api/audit-events/sync" && request.method === "POST") {
+    const body = await readJson(request);
+    if (!Array.isArray(body.events) || body.events.length > 1000) {
+      json(response, 400, { error: "events must be a list of at most 1000" });
+      return true;
+    }
+    await syncAuditEvents(body.events);
+    json(response, 200, { events: await getAuditEvents() });
     return true;
   }
   if (urlPath === "/api/account/login" && request.method === "POST") {

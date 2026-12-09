@@ -1,10 +1,10 @@
-const CACHE_NAME = "daily-audit-v9";
+const CACHE_NAME = "daily-audit-v18";
 const APP_FILES = [
   "./",
   "./index.html",
   "./login.html",
   "./login.css",
-  "./auth-background.png",
+  "./login-theme.css",
   "./login-background.png",
   "./change.html",
   "./change.css",
@@ -20,8 +20,9 @@ const APP_FILES = [
   "./offline-db.js",
   "./manifest.json",
   "./icon.svg",
-  "./icon-192.png",
-  "./icon-512.png",
+  "./brand-logo.png",
+  "./icon-192-da.png",
+  "./icon-512-da.png",
 ];
 
 self.addEventListener("install", (event) => {

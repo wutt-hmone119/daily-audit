@@ -6,6 +6,8 @@
     <meta name="theme-color" content="#f3f6fa" />
     <title>Daily Audit-Dashboard</title>
     <link rel="manifest" href="manifest.json" />
+    <link rel="icon" href="icon-512-da.png" type="image/png" />
+    <link rel="apple-touch-icon" href="icon-192-da.png" />
     <link rel="stylesheet" href="Dashboard.css" />
     <script src="offline-db.js" defer></script>
     <script src="auth.js" defer></script>
@@ -24,7 +26,7 @@
         ☰
       </button>
       <a class="brand" href="Dashboard.html" aria-label="Daily Audit Dashboard"
-        ><span class="brand-mark">DA</span
+        ><span class="brand-mark"><img src="brand-logo.png" alt="" /></span
         ><span
           ><span class="eyebrow brand-caption">Daily Inventory Audit</span
           ><span class="brand-title">Daily Audit</span></span
@@ -63,104 +65,99 @@
     ></button>
     <main class="page">
       <section id="dashboard-page" class="page-view">
-        <div class="intro dashboard-hero">
-          <div class="dashboard-hero-copy">
-            <p class="eyebrow dashboard-hero-eyebrow">Daily Activity Summary</p>
-            <h1>Dashboard</h1>
-            <p>
-              ဝင်ပစ္စည်း၊ ထွက်ပစ္စည်း၊ လက်ကျန်နှင့် ငွေပေးချေမှုတို့ကို
-              တစ်စုတည်းကြည့်နိုင်ပါသည်။
-            </p>
-            <button
-              class="button dashboard-hero-button"
-              type="button"
-              onclick="location.href='Aduit.html'"
-            >
-              + နေ့စဉ်မှတ်တမ်းထည့်ရန်
-            </button>
+        <header class="inventory-heading">
+          <div>
+            <p class="eyebrow">လက်ကျန်စာရင်း</p>
+            <h1>ဝင်ပစ္စည်း / ထွက်ပစ္စည်း လက်ကျန်</h1>
           </div>
-        </div>
-        <section class="summary-grid" aria-label="မှတ်တမ်းအကျဉ်းချုပ်">
+          <span class="inventory-heading-badge">ပစ္စည်းလက်ကျန်စာရင်း</span>
+        </header>
+        <section class="stock-controls" aria-label="ပစ္စည်းရှာဖွေမှုနှင့် စစ်ထုတ်မှု">
+          <label class="field stock-search">
+            <span class="visually-hidden">ပစ္စည်းအမည်ဖြင့် ရှာဖွေရန်</span>
+            <input
+              id="stock-filter-text"
+              type="search"
+              placeholder="ပစ္စည်းအမည်ဖြင့် ရှာဖွေရန်..."
+            />
+          </label>
+          <label class="field stock-status-filter">
+            <span class="visually-hidden">လက်ကျန်အခြေအနေဖြင့် စစ်ထုတ်ရန်</span>
+            <select id="stock-filter-status">
+              <option value="all">အခြေအနေအားလုံး</option>
+              <option value="in-stock">လက်ကျန်ရှိ</option>
+              <option value="out-of-stock">လက်ကျန်မရှိ</option>
+            </select>
+          </label>
+          <a class="button button-primary stock-add-button" href="Aduit.html"
+            >+ မှတ်တမ်းအသစ်ထည့်ရန်</a
+          >
+        </section>
+        <section class="summary-grid stock-summary" aria-label="လက်ကျန်အကျဉ်းချုပ်">
           <article class="summary-card summary-records">
             <div class="summary-card-top">
-              <span class="summary-label">မှတ်တမ်းစုစုပေါင်း</span
+              <span class="summary-label">ပစ္စည်းအမျိုးအစား</span
               ><span class="summary-icon">▤</span>
             </div>
             <strong id="summary-count">0</strong
-            ><span class="summary-foot">မှတ်တမ်း</span>
+            ><span class="summary-foot">မျိုး</span>
           </article>
           <article class="summary-card summary-incoming">
             <div class="summary-card-top">
-              <span class="summary-label">ဝင်ရောက်ပစ္စည်းတန်ဖိုး</span
+              <span class="summary-label">ဝင်လက်ကျန်စုစုပေါင်း</span
               ><span class="summary-icon">↓</span>
             </div>
             <strong id="summary-total">0</strong
-            ><span class="summary-foot">ကျပ်</span>
+            ><span class="summary-foot">ခု</span>
           </article>
           <article class="summary-card summary-outgoing">
             <div class="summary-card-top">
-              <span class="summary-label">ထွက်ပေါက်ပစ္စည်းတန်ဖိုး</span
+              <span class="summary-label">ထွက်ပစ္စည်းစုစုပေါင်း</span
               ><span class="summary-icon">↑</span>
             </div>
             <strong id="summary-paid">0</strong
-            ><span class="summary-foot">ကျပ်</span>
+            ><span class="summary-foot">ခု</span>
           </article>
           <article class="summary-card summary-due">
             <div class="summary-card-top">
-              <span class="summary-label">ပေးရန်ကျန်ငွေ</span
+              <span class="summary-label">လက်ကျန်စုစုပေါင်း</span
               ><span class="summary-icon">◎</span>
             </div>
             <strong id="summary-unpaid">0</strong
-            ><span class="summary-foot">ကျပ်</span>
+            ><span class="summary-foot">ခု</span>
           </article>
         </section>
         <section class="panel stock-panel">
           <div class="section-heading">
             <div>
-              <p class="eyebrow">လက်ကျန်စာရင်း</p>
-              <h2>ဝင်ပစ္စည်း / ထွက်ပစ္စည်း လက်ကျန်</h2>
+              <p class="eyebrow">ပစ္စည်းစာရင်း</p>
+              <h2>လက်ရှိပစ္စည်းများ</h2>
             </div>
+            <span id="stock-count-badge" class="inventory-heading-badge">0 မျိုး</span>
           </div>
           <div id="stock-empty" class="empty-state">
-            <strong>လက်ကျန်ပစ္စည်း မရှိသေးပါ</strong
-            ><span>လက်ကျန်စာရင်းတွက်ရန် ဝင်ပစ္စည်းမှတ်တမ်းထည့်ပါ။</span>
+            <strong id="stock-empty-title">လက်ကျန်ပစ္စည်း မရှိသေးပါ</strong
+            ><span id="stock-empty-description"
+              >လက်ကျန်စာရင်းတွက်ရန် ဝင်ပစ္စည်းမှတ်တမ်းထည့်ပါ။</span
+            >
           </div>
-          <div class="item-table-wrap">
+          <div class="stock-table-wrap">
             <table class="stock-table">
               <thead>
                 <tr>
-                  <th scope="col">ပစ္စည်းနှင့်လက်ကျန်စာရင်း</th>
+                  <th scope="col">ပစ္စည်းအမည်</th>
+                  <th scope="col">ဝင်လက်ကျန်</th>
+                  <th scope="col">ထွက်</th>
+                  <th scope="col">လက်ကျန်</th>
+                  <th scope="col">အခြေအနေ</th>
+                  <th scope="col">လုပ်ဆောင်ချက်</th>
                 </tr>
               </thead>
               <tbody id="stock-body"></tbody>
             </table>
           </div>
         </section>
-        <section class="panel dashboard-panel">
-          <div class="section-heading">
-            <div>
-              <p class="eyebrow">ရက်စွဲဖြင့် ရှာဖွေရန်</p>
-              <h2>Daily Audit</h2>
-            </div>
-            <div class="dashboard-date-tools">
-              <label class="field"
-                ><span>ရက်စွဲရွေးပါ</span
-                ><input id="dashboard-filter-date" type="date" /></label
-              ><button
-                class="button button-light"
-                id="dashboard-clear-date"
-                type="button"
-              >
-                အားလုံး
-              </button>
-            </div>
-          </div>
-          <div id="dashboard-empty" class="empty-state">
-            <span class="empty-icon">▤</span><strong>မှတ်တမ်း မရှိသေးပါ</strong
-            ><span>နေ့စဉ်စာရင်းစစ်တွင် မှတ်တမ်းအသစ်ထည့်ခြင်းဖြင့် စတင်ပါ။</span>
-          </div>
-          <div id="dashboard-list" class="deliveries-list"></div>
-        </section>
+        <p id="app-message" class="app-message" role="status" aria-live="polite"></p>
       </section>
     </main>
     <footer class="footer">Daily Audit · Store Browser</footer>

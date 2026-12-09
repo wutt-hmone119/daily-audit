@@ -13,9 +13,11 @@ The default password is `123456`.
 
 ## Features
 
-- Dashboard totals and stock balances
+- Inventory totals, stock filtering, and per-product movement details
 - Add, view, edit, and delete audit records
 - Incoming and outgoing item records
+- Record a quick sale directly from the Dashboard with a default quantity of 3
+- Merge matching product names in the stock summary and remove products while preserving History
 - Payment and outstanding balance tracking
 - Date and text search
 - Audit history
@@ -31,6 +33,7 @@ Audit records are stored in the `daily-audit-local-v1` IndexedDB database.
 
 - `deliveries` stores audit records and their `pending` or `synced` synchronization status.
 - `deletions` stores record IDs awaiting server deletion.
+- `auditEvents` stores create, update, payment, and delete snapshots for the History activity log.
 - `credentials` stores an email, random salt, and SHA-256 password verifier.
 
 Passwords are not stored in plaintext in localStorage or IndexedDB.
@@ -39,6 +42,7 @@ Passwords are not stored in plaintext in localStorage or IndexedDB.
 
 - `manifest.json` provides installable PWA metadata.
 - `sw.js` caches application HTML, CSS, JavaScript, images, icons, and other static assets.
+- `brand-logo.png` is used across the app; `icon-192.png` and `icon-512.png` provide the matching PWA icons.
 - API requests are never served from the Service Worker cache.
 - The application shows Online, Offline, and Connection restored statuses.
 - Pending records synchronize automatically when server connectivity returns.
@@ -49,6 +53,8 @@ The existing MySQL backend provides these APIs:
 
 - `GET /api/deliveries`
 - `POST /api/deliveries/sync`
+- `GET /api/audit-events`
+- `POST /api/audit-events/sync`
 - `POST /api/account/login`
 - `POST /api/account/change`
 - `POST /api/account/reset`
